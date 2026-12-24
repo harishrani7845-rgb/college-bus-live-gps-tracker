@@ -1,0 +1,12 @@
+# Render Blueprint — one web service running the tracker backend + frontend.
+# Deploy: Render dashboard -> New -> Blueprint -> connect this repository.
+services:
+  - type: web
+    name: college-bus-live-gps-tracker
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: "20"

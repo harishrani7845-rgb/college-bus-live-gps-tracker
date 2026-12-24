@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>College Bus Live GPS Tracker — Bus 131</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+  header{padding:14px 16px;background:#facc15;color:#111827}
+  header h1{margin:0;font-size:20px} header p{margin:4px 0 0;font-size:13px}
+  nav{display:flex;gap:6px;padding:10px;flex-wrap:wrap}
+  nav button{flex:1;padding:10px;border:0;border-radius:10px;background:#1e293b;color:#e2e8f0;font-weight:600}
+  nav button.active{background:#facc15;color:#111827}
+  section{display:none;padding:0 14px 24px} section.active{display:block}
+  #map{height:55vh;border-radius:14px}
+  .card{background:#1e293b;border-radius:14px;padding:14px;margin-top:12px}
+  .big{font-size:28px;font-weight:800;color:#facc15}
+  .btn{padding:12px 16px;border:0;border-radius:10px;font-weight:700;margin:4px 4px 4px 0}
+  .start{background:#22c55e;color:#052e16}.stop{background:#ef4444;color:#fff}
+  .vote{background:#334155;color:#e2e8f0}
+  .muted{color:#94a3b8;font-size:13px}
+  ol li{margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚌 Bus 131 — College Bus Live GPS Tracker</h1>
+  <p>Karimangalam → The Kavery Engineering College, M. Kalipatti, Mecheri, Salem District</p>
+</header>
+<nav>
+  <button data-tab="paaru" class="active">Bus Paaru</button>
+  <button data-tab="share">GPS Share</button>
+  <button data-tab="office">Office</button>
+  <button data-tab="epdi">Epdi Work Aagum</button>
+</nav>
+
+<section id="paaru" class="active">
+  <div id="map"></div>
+  <div class="card">
+    <div id="status" class="big">Bus location innum varala</div>
+    <p id="updated" class="muted">Driver GPS Share Start panna dhaan live location theriyum.</p>
+    <p>Seat crowd: <b id="crowd">—</b> · Bus ulla students (headcount): <b id="headcount">0</b></p>
+    <p class="muted">Neenga bus-la irundha vote pannunga (conductor illa):</p>
+    <button class="btn vote" onclick="vote('empty')">Empty</button>
+    <button class="btn vote" onclick="vote('medium')">Medium</button>
+    <button class="btn vote" onclick="vote('full')">Full</button>
+    <br>
+    <button class="btn vote" onclick="board('boarded')">Naan eriten</button>
+    <button class="btn vote" onclick="board('alighted')">Erangiten</button>
+  </div>
+</section>
+
+<section id="share">
+  <div class="card">
+    <h2>GPS Share (Driver / bus ulla irukkavanga)</h2>
+    <p>GPS device vaanga thevai illa — indha phone GPS dhaan bus GPS.</p>
+    <button class="btn start" id="startBtn" onclick="startShare()">▶ Start</button>
+    <button class="btn stop" onclick="stopShare()">■ Stop</button>
+    <p id="shareStatus" class="muted">Start tap panni, location permission Allow kudunga. Page open-la vechirunga.</p>
+  </div>
+</section>
+
+<section id="office">
+  <div class="card">
+    <h2>College Office View</h2>
+    <p id="officeStatus">—</p>
+    <h3>Route stops</h3>
+    <ol id="stops"></ol>
+  </div>
+</section>
+
+<section id="epdi">
+  <div class="card">
+    <h2>Epdi Work Aagum</h2>
+    <ol>
+      <li>Bus-la irukka oruthar (driver/student) <b>GPS Share → Start</b> tap pannuvaanga, location Allow kuduppaanga.</li>
+      <li>Phone GPS location server-ku continuous-a pogum.</li>
+      <li>Students <b>Bus Paaru</b>-la bus live map-la, last-updated time-oda paapanga.</li>
+      <li>Seat crowd conductor illama students vote (Empty/Medium/Full) + headcount-la theriyum.</li>
+      <li>Stop panna "Sharing stopped"-nu theriyum; pazhaya location poi live-nu kaattaadhu.</li>
+    </ol>
+    <p class="muted">Solo project — Harish, The Kavery Engineering College. Submit: 25/12/2026.</p>
+  </div>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([11.85, 78.05], 10);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  {attribution:'© OpenStreetMap contributors'}).addTo(map);
+let marker = null, watchId = null;
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('section').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById(b.dataset.tab).classList.add('active');
+  if (b.dataset.tab === 'paaru') setTimeout(() => map.invalidateSize(), 100);
+});
+
+async function post(path, body){
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body)});
+  return r.json();
+}
+const vote = level => post('/api/crowd', {level}).then(refresh);
+const board = action => post('/api/board', {action}).then(refresh);
+
+function startShare(){
+  if (!navigator.geolocation){
+    document.getElementById('shareStatus').textContent = 'Indha phone-la GPS location support illa.';
+    return;
+  }
+  document.getElementById('shareStatus').textContent = 'GPS theditu irukku… permission Allow kudunga.';
+  watchId = navigator.geolocation.watchPosition(async pos => {
+    const {latitude:lat, longitude:lng, speed} = pos.coords;
+    await post('/api/ping', {lat, lng, kind:'live',
+      speedKmh: speed == null ? null : Math.round(speed * 3.6)});
+    document.getElementById('shareStatus').textContent =
+      'Live share aagudhu ✅ ' + new Date().toLocaleTimeString();
+  }, err => {
+    document.getElementById('shareStatus').textContent =
+      'Location kedaikala: ' + err.message + ' — permission Allow kuduthu marubadiyum Start pannunga.';
+  }, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
+}
+
+async function stopShare(){
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  await post('/api/ping', {kind:'stopped'});
+  document.getElementById('shareStatus').textContent = 'Sharing stopped.';
+  refresh();
+}
+
+async function refresh(){
+  try{
+    const s = await (await fetch('/api/state')).json();
+    document.getElementById('stops').innerHTML =
+      s.bus.stops.map(x => '<li>' + x.name + '</li>').join('');
+    document.getElementById('crowd').textContent =
+      s.crowd.level ? s.crowd.level.toUpperCase() + ' (' + s.crowd.total + ' votes)' : 'innum vote varala';
+    document.getElementById('headcount').textContent = s.boardingCount;
+    const p = s.latestPing, st = document.getElementById('status'),
+          up = document.getElementById('updated');
+    if (!p){
+      st.textContent = 'Bus location innum varala';
+      up.textContent = 'Driver GPS Share Start panna dhaan live location theriyum.';
+      document.getElementById('officeStatus').textContent = 'Bus 131 — innum connect aagala.';
+      return;
+    }
+    const ageSec = Math.round((Date.now() - p.at) / 1000);
+    if (p.kind === 'stopped'){
+      st.textContent = 'Sharing stopped';
+      up.textContent = 'Kadaisi update: ' + new Date(p.at).toLocaleTimeString();
+    } else if (ageSec > 60){
+      st.textContent = 'Signal weak — pazhaya location';
+      up.textContent = 'Kadaisi update ' + ageSec + ' seconds munnadi (' +
+        new Date(p.at).toLocaleTimeString() + ')';
+    } else {
+      st.textContent = 'College Bus · Bus 131 LIVE' +
+        (p.speedKmh != null ? ' · ' + p.speedKmh + ' km/h' : '');
+      up.textContent = 'Updated: ' + new Date(p.at).toLocaleTimeString();
+    }
+    document.getElementById('officeStatus').textContent =
+      'Bus 131 — ' + st.textContent + ' · ' + up.textContent;
+    if (p.lat != null){
+      if (!marker) marker = L.marker([p.lat, p.lng]).addTo(map)
+        .bindPopup('College Bus · Bus 131');
+      else marker.setLatLng([p.lat, p.lng]);
+      map.panTo([p.lat, p.lng]);
+    }
+  }catch(e){ /* server temporary-a down-na adutha refresh-la sari aagum */ }
+}
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "description": "Smart college bus live GPS tracking (Bus 131) using a phone inside the bus \u2014 no GPS hardware, no conductor. Students see live map, seat crowd vote and headcount.",
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "main": "server.js",
+  "name": "college-bus-live-gps-tracker",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "version": "1.0.0",
+  "author": "Harish"
+}
