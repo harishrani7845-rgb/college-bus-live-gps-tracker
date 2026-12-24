@@ -1,5 +1,7 @@
 # Render Blueprint — one web service running the tracker backend + frontend.
 # Deploy: Render dashboard -> New -> Blueprint -> connect this repository.
+# ADMIN_CODE and DRIVER_CODE are secrets Harish sets himself in Render;
+# sync: false means Render prompts for the value and never stores it here.
 services:
   - type: web
     name: college-bus-live-gps-tracker
@@ -10,3 +12,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
+      - key: ADMIN_CODE
+        sync: false
+      - key: DRIVER_CODE
+        sync: false

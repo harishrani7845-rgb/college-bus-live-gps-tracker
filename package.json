@@ -1,5 +1,5 @@
 {
-  "description": "Smart college bus live GPS tracking (Bus 131) using a phone inside the bus \u2014 no GPS hardware, no conductor. Students see live map, seat crowd vote and headcount.",
+  "description": "Smart college bus live GPS tracking (Kavery, Bus 131 + admin-added buses) using a phone inside the bus \u2014 no GPS hardware, no conductor. Harish-only admin adds buses/stops; students see live map, ETA, seat crowd and passenger count.",
   "engines": {
     "node": ">=18"
   },
@@ -9,6 +9,6 @@
   "scripts": {
     "start": "node server.js"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Harish"
 }

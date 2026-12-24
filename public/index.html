@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bus 131 Live — College Bus GPS Tracker</title>
-<meta name="description" content="Live GPS tracking for Bus 131, The Kavery Engineering College. See where the bus is now and when it will reach your stop.">
+<title>College Bus Live GPS Tracker — Kavery</title>
+<meta name="description" content="Live GPS tracking for college buses, The Kavery Engineering College. See where your bus is now and when it will reach your stop.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
@@ -62,19 +62,24 @@
 </head>
 <body>
 <header>
-  <h1>🚌 Bus 131 — Live GPS Tracker</h1>
-  <p>Karimangalam → The Kavery Engineering College, M. Kalipatti, Mecheri</p>
+  <h1>🚌 College Bus — Live GPS Tracker</h1>
+  <p>The Kavery Engineering College, M. Kalipatti, Mecheri · <span id="busCountLabel">1 bus</span></p>
 </header>
 <nav>
   <button data-tab="paaru" class="active">🚌 Bus Paaru</button>
   <button data-tab="driver">🔐 Driver Only</button>
-  <button data-tab="office">🏫 Office</button>
+  <button data-tab="office">🔑 Admin</button>
   <button data-tab="epdi">Epdi Work Aagum</button>
 </nav>
 
 <!-- Student view: live bus location, next stop, ETA to my stop -->
 <section id="paaru" class="active">
-  <div id="map"></div>
+  <div class="card" style="margin-top:0">
+    <h2>Endha bus paakanum?</h2>
+    <select id="studentBus"></select>
+    <p class="muted" id="studentRoute"></p>
+  </div>
+  <div id="map" style="margin-top:12px"></div>
 
   <div class="card">
     <h2>Bus ippo enga irukku? <span id="badge" class="badge none">WAIT</span></h2>
@@ -120,32 +125,66 @@
   <div class="card">
     <h2>🔐 Driver Only — GPS Share</h2>
     <p>Indha page <b>bus driver-ku mattum dhaan</b>. Students GPS start panna mudiyaadhu.
-       Driver code enter panna dhaan Start button work aagum.</p>
+       Unga bus-a select panni, andha bus driver code enter panna dhaan Start button work aagum.</p>
+    <label>Unga bus</label>
+    <select id="driverBus" style="margin-bottom:10px"></select>
+    <label>Driver code</label>
     <input type="password" id="driverCode" placeholder="Driver code" autocomplete="off"
            oninput="document.getElementById('startBtn').disabled = this.value.trim().length < 4">
     <div style="margin-top:12px">
       <button class="btn start" id="startBtn" disabled onclick="startShare()">▶ Start GPS</button>
       <button class="btn stop" onclick="stopShare()">■ Stop</button>
     </div>
-    <button class="btn vote" onclick="resetCountDriver()">Passenger count reset (0)</button>
     <p id="shareStatus" class="muted">Driver code → Start → location Allow. Page open-la vechirunga, trip mudinja Stop pannunga.</p>
   </div>
 </section>
 
 
-<!-- Office / Admin: add, edit, delete, reorder stops (code protected) -->
+<!-- Admin only (Harish): buses + stops management, admin code required -->
 <section id="office">
   <div class="card">
-    <h2>🏫 Office / Admin — Stops Manage Pannunga</h2>
-    <p>College office / Harish mattum use panna vendiya page. Code enter panna dhaan
-       stops add / edit / delete / order change panna mudiyum. Pudhu stop save panna
-       udane ella students-kum Bus Paaru map + ETA list-la theriyum.</p>
-    <input type="password" id="officeCode" placeholder="Office code" autocomplete="off">
-    <p id="officeStatus" class="muted">Code enter pannitu keezha stops manage pannunga.</p>
-    <p class="muted">Note: stops server memory-la dhaan irukku. Free server restart / romba neram sleep aana,
-       add panna stops pazhaya 10 stops-ku reset aagidum. Permanent database future work.</p>
+    <h2>🔑 Admin — Harish Mattum</h2>
+    <p>Indha page <b>Harish-ku mattum dhaan</b>. Pudhu bus add pandradhu, bus count,
+       stops add / edit / delete / order change, passenger count reset — ellaame
+       <b>admin code</b> enter panna dhaan mudiyum. Driver code inga work aagaadhu.
+       Students edhuvum add panna mudiyaadhu.</p>
+    <input type="password" id="officeCode" placeholder="Admin code (Harish mattum)" autocomplete="off"
+           oninput="lockAdmin()">
+    <div style="margin-top:10px">
+      <button class="btn start" onclick="verifyAdmin()">🔓 Admin Unlock Pannu</button>
+    </div>
+    <p id="officeStatus" class="muted">Admin code enter panni Unlock tap pannunga.</p>
+    <p class="muted" id="adminSetupNote" style="display:none">⚠️ Admin code innum server-la set pannala.
+       Harish Render-la <b>ADMIN_CODE</b> set panna dhaan admin unlock aagum. Adhu varaikkum yaarum edhuvum add panna mudiyaadhu.</p>
+    <p class="muted">Note: buses/stops server memory-la dhaan irukku. Free server restart / romba neram sleep aana,
+       add panna bus/stops reset aagidum. Permanent database future work.</p>
+  </div>
+
+  <div id="adminControls" style="display:none">
+  <div class="card">
+    <h2>🚌 Buses — <span id="totalBuses">Total buses: 1</span></h2>
+    <div id="adminBusList"></div>
   </div>
   <div class="card">
+    <h2>➕ Pudhu bus add pannunga</h2>
+    <label>Bus name / number</label>
+    <input type="text" id="newBusName" placeholder="Example: Bus 132">
+    <label>Route</label>
+    <input type="text" id="newBusRoute" placeholder="Example: Dharmapuri → The Kavery Engineering College">
+    <label>Pudhu bus driver code (andha driver-ku mattum sollunga)</label>
+    <input type="password" id="newBusDriverCode" placeholder="Driver code" autocomplete="off">
+    <label style="display:block;margin-top:8px"><input type="checkbox" id="copyStops" checked>
+      Bus 131 stops-a copy pannu (apram venum-na stops maathikalam)</label>
+    <div style="margin-top:10px">
+      <button class="btn start" onclick="addBus()">➕ Bus Add Pannu</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>📍 Stops manage pannunga</h2>
+    <label>Endha bus oda stops?</label>
+    <select id="adminBus"></select>
+    <div id="officeStops" style="margin-top:10px"></div>
+    <hr style="border-color:#334155;margin:14px 0">
     <h2>Pudhu stop add pannunga</h2>
     <label>Stop name</label>
     <input type="text" id="newStopName" placeholder="Example: Nallampalli">
@@ -162,11 +201,6 @@
     <p class="muted">Stop-la ninnutu "Naan ippo irukka idam" tap panna lat/lng automatic-a fill aagum.
        Illa Google Maps-la stop-a long-press panni lat/lng copy panni podunga.</p>
   </div>
-  <div class="card">
-    <h2>Ippo irukka stops</h2>
-    <div id="officeStops"></div>
-    <hr style="border-color:#334155;margin:14px 0">
-    <button class="btn vote" onclick="resetCount()">Passenger count reset (0)</button>
   </div>
 </section>
 
@@ -174,11 +208,11 @@
   <div class="card">
     <h2>Epdi Work Aagum</h2>
     <ol>
-      <li><b>Driver mattum</b> driver code enter panni <b>Start GPS</b> tap pannuvaaru, location Allow kuduppaaru. GPS device vaanga thevai illa — driver phone GPS dhaan bus GPS.</li>
+      <li><b>Driver mattum</b> avar bus-a select panni driver code enter panni <b>Start GPS</b> tap pannuvaaru, location Allow kuduppaaru. GPS device vaanga thevai illa — driver phone GPS dhaan bus GPS.</li>
       <li>Bus location server-ku continuous-a pogum.</li>
       <li>Students <b>Bus Paaru</b>-la bus ippo enga irukku, adutha stop enna, <b>en stop-ku eppo varum</b> (approx ETA) ellaame live-a paapanga.</li>
       <li>Seat crowd conductor illama students vote-la theriyum. Bus-la evlo peru irukaanga-nu "Naan eriten / Erangiten" count-layum theriyum.</li>
-      <li>Pudhu stop add panna vendum-na <b>Office</b> tab-la code enter panni stop add / edit / delete / order change pannalam.</li>
+      <li>Pudhu bus / pudhu stop add pandradhu <b>Harish (admin) mattum dhaan</b> — Admin tab-la admin code enter panna dhaan mudiyum. Driver GPS mattum share pannuvaaru, students paaka mattum dhaan mudiyum.</li>
       <li>Driver Stop panna "Sharing stopped"-nu theriyum; pazhaya location-a poi live-nu kaattaadhu.</li>
     </ol>
     <p class="muted">Solo project — Harish, The Kavery Engineering College. Submit: 25/12/2026.</p>
@@ -192,7 +226,7 @@ const map = L.map('map').setView([12.05, 78.05], 10);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   {attribution:'© OpenStreetMap contributors'}).addTo(map);
 let busMarker = null, routeLine = null, stopMarkers = [], fitted = false;
-let watchId = null, lastState = null;
+let watchId = null, lastState = null, adminUnlocked = false;
 
 const TAB_HASH = {paaru:'bus', driver:'driver', office:'office', epdi:'epdi'};
 function showTab(tab){
@@ -222,9 +256,23 @@ async function post(path, body, headers){
     body: JSON.stringify(body)});
   return {status: r.status, data: await r.json().catch(() => ({}))};
 }
-const vote = level => post('/api/crowd', {level}).then(refresh);
+
+// Selected bus (student view), remembered on this phone.
+function selectedBusId(){
+  return document.getElementById('studentBus').value ||
+    localStorage.getItem('bus_tracker_bus') || '';
+}
+function currentBus(){
+  if (!lastState || !lastState.buses) return null;
+  return lastState.buses.find(b => b.id === selectedBusId()) || lastState.buses[0];
+}
+const vote = level => {
+  const bus = currentBus();
+  post('/api/crowd', {level, busId: bus ? bus.id : ''}).then(refresh);
+};
 
 function driverCode(){ return document.getElementById('driverCode').value.trim(); }
+function driverBusId(){ return document.getElementById('driverBus').value; }
 
 function startShare(){
   const status = document.getElementById('shareStatus');
@@ -236,10 +284,11 @@ function startShare(){
   watchId = navigator.geolocation.watchPosition(async pos => {
     const {latitude:lat, longitude:lng, speed} = pos.coords;
     const r = await post('/api/ping',
-      {lat, lng, kind:'live', speedKmh: speed == null ? null : Math.round(speed * 3.6)},
+      {busId: driverBusId(), lat, lng, kind:'live',
+       speedKmh: speed == null ? null : Math.round(speed * 3.6)},
       {'x-driver-code': driverCode()});
-    if (r.status === 401){
-      status.textContent = '❌ Driver code thappu. Correct code enter panni marubadiyum Start pannunga.';
+    if (r.status === 401 || r.status === 503){
+      status.textContent = '❌ ' + (r.data.error || 'Driver code thappu.');
       navigator.geolocation.clearWatch(watchId); watchId = null;
       return;
     }
@@ -254,42 +303,116 @@ function startShare(){
 async function stopShare(){
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
-  const r = await post('/api/ping', {kind:'stopped'}, {'x-driver-code': driverCode()});
+  const r = await post('/api/ping', {busId: driverBusId(), kind:'stopped'},
+    {'x-driver-code': driverCode()});
   document.getElementById('shareStatus').textContent =
-    r.status === 401 ? '❌ Driver code thappu, Stop aagala.' : 'Sharing stopped. Trip mudinjachu.';
+    r.status === 200 ? 'Sharing stopped. Trip mudinjachu.'
+                     : '❌ ' + (r.data.error || 'Stop aagala.');
   refresh();
 }
 
-
-// Passenger count toggle: one phone = one count (localStorage state).
-function boarded(){ return localStorage.getItem('bus131_boarded') === '1'; }
+// Passenger count toggle: one phone = one count, per bus (localStorage).
+function boardedKey(){
+  const bus = currentBus();
+  return 'bus_tracker_boarded_' + (bus ? bus.id : 'bus-131');
+}
+function boarded(){ return localStorage.getItem(boardedKey()) === '1'; }
 function paintBoardBtn(){
   document.getElementById('boardBtn').textContent =
     boarded() ? '🚶 Erangiten (-1)' : '🙋 Naan eriten (+1)';
 }
 async function toggleBoard(){
+  const bus = currentBus();
   const action = boarded() ? 'alight' : 'board';
-  const r = await post('/api/board', {action});
+  const r = await post('/api/board', {action, busId: bus ? bus.id : ''});
   if (r.status === 200){
-    localStorage.setItem('bus131_boarded', action === 'board' ? '1' : '0');
+    localStorage.setItem(boardedKey(), action === 'board' ? '1' : '0');
     paintBoardBtn(); refresh();
   }
 }
-paintBoardBtn();
 
-// Office / Admin stop management.
+// Admin only (Harish). Controls stay hidden until the server verifies
+// the admin code; the server checks the code again on every change.
 function officeCode(){ return document.getElementById('officeCode').value.trim(); }
 function officeMsg(m){ document.getElementById('officeStatus').textContent = m; }
+function lockAdmin(){
+  adminUnlocked = false;
+  document.getElementById('adminControls').style.display = 'none';
+}
+async function verifyAdmin(){
+  if (!officeCode()) return officeMsg('Admin code enter pannunga.');
+  const r = await post('/api/admin/verify', {}, {'x-admin-code': officeCode()});
+  if (r.status === 200){
+    adminUnlocked = true;
+    document.getElementById('adminControls').style.display = '';
+    officeMsg('✅ Admin unlock aagiduchu. Total buses: ' + r.data.busCount +
+      '. Ippo bus / stops manage pannalam.');
+    refresh();
+  } else {
+    lockAdmin();
+    officeMsg('❌ ' + (r.data.error || 'Admin code thappu.'));
+  }
+}
 async function adminCall(method, path, body){
   const r = await fetch(path, {method,
     headers:{'Content-Type':'application/json', 'x-admin-code': officeCode()},
     body: JSON.stringify(body || {})});
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401) officeMsg('❌ Office code thappu.');
-  else if (r.status !== 200) officeMsg('❌ ' + (data.error || 'Save aagala, marubadiyum try pannunga.'));
-  else officeMsg('✅ Save aagiduchu. Bus Paaru-la ellaarukum pudhu route theriyum.');
+  if (r.status === 401 || r.status === 503){
+    lockAdmin();
+    officeMsg('❌ ' + (data.error || 'Admin code thappu.'));
+  } else if (r.status !== 200) {
+    officeMsg('❌ ' + (data.error || 'Save aagala, marubadiyum try pannunga.'));
+  } else {
+    officeMsg('✅ Save aagiduchu. Ella students-kum pudhu details theriyum.');
+  }
   refresh();
   return r.status;
+}
+function adminBusId(){ return document.getElementById('adminBus').value; }
+function adminBus(){
+  if (!lastState) return null;
+  return lastState.buses.find(b => b.id === adminBusId()) || lastState.buses[0];
+}
+async function addBus(){
+  const name = document.getElementById('newBusName').value.trim();
+  const routeLabel = document.getElementById('newBusRoute').value.trim();
+  const dc = document.getElementById('newBusDriverCode').value.trim();
+  if (!name) return officeMsg('Bus name / number venum. Example: Bus 132');
+  if (dc.length < 4) return officeMsg('Pudhu bus driver code minimum 4 characters venum.');
+  const copyStops = document.getElementById('copyStops').checked;
+  const status = await adminCall('POST', '/api/admin/buses',
+    {name, routeLabel, driverCode: dc, copyStopsFromBusId: copyStops ? 'bus-131' : ''});
+  if (status === 200){
+    document.getElementById('newBusName').value = '';
+    document.getElementById('newBusRoute').value = '';
+    document.getElementById('newBusDriverCode').value = '';
+    officeMsg('✅ ' + name + ' add aagiduchu. Andha driver-ku avar driver code-a mattum sollunga.');
+  }
+}
+async function editBus(id){
+  const bus = lastState.buses.find(b => b.id === id);
+  const name = prompt('Bus name / number:', bus.name);
+  if (name === null) return;
+  const routeLabel = prompt('Route:', bus.routeLabel);
+  if (routeLabel === null) return;
+  adminCall('PUT', '/api/admin/buses/' + encodeURIComponent(id),
+    {name: name.trim(), routeLabel: routeLabel.trim()});
+}
+async function changeDriverCode(id){
+  const bus = lastState.buses.find(b => b.id === id);
+  const dc = prompt(bus.name + ' pudhu driver code (driver-ku mattum sollunga):');
+  if (dc === null) return;
+  if (dc.trim().length < 4) return officeMsg('Driver code minimum 4 characters venum.');
+  adminCall('PUT', '/api/admin/buses/' + encodeURIComponent(id), {driverCode: dc.trim()});
+}
+function deleteBus(id){
+  const bus = lastState.buses.find(b => b.id === id);
+  if (confirm(bus.name + ' bus-a delete pannalama? Students-ku andha bus theriyaadhu.'))
+    adminCall('DELETE', '/api/admin/buses/' + encodeURIComponent(id), {});
+}
+function resetCount(id){
+  adminCall('POST', '/api/admin/buses/' + encodeURIComponent(id) + '/count/reset', {});
 }
 function useMyLocation(){
   if (!navigator.geolocation) return officeMsg('Indha phone-la GPS support illa.');
@@ -308,35 +431,34 @@ async function addStop(){
   const lng = Number(document.getElementById('newStopLng').value);
   if (!name || !isFinite(lat) || !isFinite(lng))
     return officeMsg('Stop name + lat + lng ellaame venum.');
-  if (await adminCall('POST', '/api/admin/stops', {name, afterIndex, lat, lng}) === 200){
+  const status = await adminCall('POST',
+    '/api/admin/buses/' + encodeURIComponent(adminBusId()) + '/stops',
+    {name, afterIndex, lat, lng});
+  if (status === 200){
     document.getElementById('newStopName').value = '';
     document.getElementById('newStopLat').value = '';
     document.getElementById('newStopLng').value = '';
   }
 }
 async function editStop(i){
-  const cur = lastState.tracking.stops[i];
+  const cur = adminBus().stops[i];
   const name = prompt('Stop name:', cur.name);
   if (name === null) return;
   const lat = prompt('Latitude:', cur.lat);
   if (lat === null) return;
   const lng = prompt('Longitude:', cur.lng);
   if (lng === null) return;
-  adminCall('PUT', '/api/admin/stops/' + i,
+  adminCall('PUT', '/api/admin/buses/' + encodeURIComponent(adminBusId()) + '/stops/' + i,
     {name: name.trim(), lat: Number(lat), lng: Number(lng)});
 }
 function deleteStop(i){
-  const cur = lastState.tracking.stops[i];
+  const cur = adminBus().stops[i];
   if (confirm(cur.name + ' stop-a delete pannalama?'))
-    adminCall('DELETE', '/api/admin/stops/' + i, {});
+    adminCall('DELETE', '/api/admin/buses/' + encodeURIComponent(adminBusId()) + '/stops/' + i, {});
 }
-function moveStop(i, dir){ adminCall('POST', '/api/admin/stops/' + i + '/move', {direction: dir}); }
-function resetCount(){ adminCall('POST', '/api/admin/count/reset', {}); }
-async function resetCountDriver(){
-  const r = await post('/api/admin/count/reset', {}, {'x-driver-code': driverCode()});
-  document.getElementById('shareStatus').textContent =
-    r.status === 401 ? '❌ Driver code thappu, count reset aagala.' : 'Passenger count 0-ku reset aagiduchu ✅';
-  refresh();
+function moveStop(i, dir){
+  adminCall('POST', '/api/admin/buses/' + encodeURIComponent(adminBusId()) +
+    '/stops/' + i + '/move', {direction: dir});
 }
 
 function etaText(stop){
@@ -346,9 +468,42 @@ function etaText(stop){
   return '~' + stop.etaMin + ' min';
 }
 
+function fillBusSelect(id, buses, keepValue){
+  const sel = document.getElementById(id);
+  const prev = keepValue ? sel.value : '';
+  sel.innerHTML = buses.map(b =>
+    '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>').join('');
+  if (prev && buses.some(b => b.id === prev)) sel.value = prev;
+  return sel;
+}
+
 function render(s){
   lastState = s;
-  const t = s.tracking, p = s.latestPing;
+  const buses = s.buses && s.buses.length ? s.buses : [Object.assign({id:'bus-131'}, s.bus, s)];
+  document.getElementById('busCountLabel').textContent =
+    s.busCount + (s.busCount === 1 ? ' bus' : ' buses');
+  document.getElementById('adminSetupNote').style.display =
+    s.adminSetupPending ? '' : 'none';
+
+  const studentSel = fillBusSelect('studentBus', buses, true);
+  if (!buses.some(b => b.id === studentSel.value)){
+    const saved = localStorage.getItem('bus_tracker_bus');
+    studentSel.value = buses.some(b => b.id === saved) ? saved : buses[0].id;
+  }
+  studentSel.onchange = () => {
+    localStorage.setItem('bus_tracker_bus', studentSel.value);
+    fitted = false; paintBoardBtn(); render(lastState);
+  };
+  fillBusSelect('driverBus', buses, true);
+  const adminSel = fillBusSelect('adminBus', buses, true);
+  adminSel.onchange = () => render(lastState);
+
+  const bus = currentBus();
+  const t = bus.tracking, p = bus.latestPing;
+  document.getElementById('studentRoute').textContent =
+    bus.name + ' · ' + bus.routeLabel;
+  paintBoardBtn();
+
   const badge = document.getElementById('badge');
   const labels = {live:'● LIVE', stale:'SIGNAL WEAK', stopped:'STOPPED', none:'WAIT'};
   badge.className = 'badge ' + t.status;
@@ -357,12 +512,12 @@ function render(s){
   const where = document.getElementById('where');
   const updated = document.getElementById('updated');
   if (t.status === 'none'){
-    where.textContent = 'Driver innum GPS start pannala';
+    where.textContent = bus.name + ' driver innum GPS start pannala';
     updated.textContent = 'Driver GPS start panna udane live location inga theriyum.';
   } else {
     where.textContent = t.atStop
-      ? 'Bus ippo ' + t.nearestStop + ' stop-la irukku'
-      : 'Bus ' + t.between[0] + ' → ' + t.between[1] + ' naduvula irukku';
+      ? bus.name + ' ippo ' + t.nearestStop + ' stop-la irukku'
+      : bus.name + ' ' + t.between[0] + ' → ' + t.between[1] + ' naduvula irukku';
     const time = new Date(t.lastUpdatedAt).toLocaleTimeString();
     updated.textContent =
       (t.status === 'live' ? 'Live update: ' + time
@@ -376,89 +531,115 @@ function render(s){
   document.getElementById('speed').textContent =
     t.speedKmh == null ? '—' : t.speedKmh + ' km/h';
   document.getElementById('crowd').textContent =
-    s.crowd.level ? s.crowd.level.toUpperCase() + ' (' + s.crowd.total + ' votes)' : 'innum vote varala';
-
+    bus.crowd.level ? bus.crowd.level.toUpperCase() + ' (' + bus.crowd.total + ' votes)' : 'innum vote varala';
   document.getElementById('passengerCount').textContent =
-    (s.passengerCount || 0) + ' peru';
+    (bus.passengerCount || 0) + ' peru';
 
-  // Office stop list + "after which stop" selector.
-  document.getElementById('officeStops').innerHTML = t.stops.map((x, i) =>
-    '<div class="office-row"><div class="nm">' + (i + 1) + '. ' + esc(x.name) +
-    '<br><span class="muted">' + x.lat + ', ' + x.lng + '</span></div>' +
-    '<button class="btn vote small" onclick="moveStop(' + i + ',-1)">⬆</button>' +
-    '<button class="btn vote small" onclick="moveStop(' + i + ',1)">⬇</button>' +
-    '<button class="btn vote small" onclick="editStop(' + i + ')">Edit</button>' +
-    '<button class="btn stop small" onclick="deleteStop(' + i + ')">Delete</button></div>'
+  // Admin bus list + total count.
+  document.getElementById('totalBuses').textContent = 'Total buses: ' + s.busCount;
+  document.getElementById('adminBusList').innerHTML = buses.map(b =>
+    '<div class="office-row"><div class="nm">🚌 ' + esc(b.name) +
+    '<br><span class="muted">' + esc(b.routeLabel) + ' · ' + b.stops.length +
+    ' stops · ' + (b.passengerCount || 0) + ' peru</span></div>' +
+    '<button class="btn vote small" onclick="editBus(\'' + esc(b.id) + '\')">Edit</button>' +
+    '<button class="btn vote small" onclick="changeDriverCode(\'' + esc(b.id) + '\')">Driver Code</button>' +
+    '<button class="btn vote small" onclick="resetCount(\'' + esc(b.id) + '\')">Count Reset</button>' +
+    '<button class="btn stop small" onclick="deleteBus(\'' + esc(b.id) + '\')">Delete</button></div>'
   ).join('');
+
+  // Admin stop list for the selected bus.
+  const aBus = adminBus();
+  document.getElementById('officeStops').innerHTML = aBus.stops.length
+    ? aBus.stops.map((x, i) =>
+      '<div class="office-row"><div class="nm">' + (i + 1) + '. ' + esc(x.name) +
+      '<br><span class="muted">' + x.lat + ', ' + x.lng + '</span></div>' +
+      '<button class="btn vote small" onclick="moveStop(' + i + ',-1)">⬆</button>' +
+      '<button class="btn vote small" onclick="moveStop(' + i + ',1)">⬇</button>' +
+      '<button class="btn vote small" onclick="editStop(' + i + ')">Edit</button>' +
+      '<button class="btn stop small" onclick="deleteStop(' + i + ')">Delete</button></div>'
+    ).join('')
+    : '<p class="muted">Indha bus-ku innum stops illa. Keezha pudhu stop add pannunga.</p>';
   const afterSel = document.getElementById('afterStop');
   const afterVal = afterSel.value;
   afterSel.innerHTML = '<option value="-1">Route start-la (first stop munnadi)</option>' +
-    t.stops.map(x => '<option value="' + x.seq + '">' + esc(x.name) + '-ku apram</option>').join('');
+    aBus.stops.map(x => '<option value="' + x.seq + '">' + esc(x.name) + '-ku apram</option>').join('');
   if (afterVal !== '') afterSel.value = afterVal;
 
-  // Route line + stop markers; redrawn whenever stops change (Office edits).
+  // Route line + stop markers for the selected bus.
   const latlngs = t.stops.map(x => [x.lat, x.lng]);
-  const signature = t.stops.map(x => x.name + '@' + x.lat + ',' + x.lng).join('|');
+  const signature = bus.id + '|' +
+    t.stops.map(x => x.name + '@' + x.lat + ',' + x.lng).join('|');
   if (!routeLine || signature !== render._sig){
     render._sig = signature;
     if (routeLine) map.removeLayer(routeLine);
     stopMarkers.forEach(m => map.removeLayer(m));
-    routeLine = L.polyline(latlngs, {color:'#facc15', weight:5, opacity:.85}).addTo(map);
-    stopMarkers = t.stops.map(x => L.circleMarker([x.lat, x.lng],
-      {radius:7, color:'#0f172a', weight:2, fillColor:'#94a3b8', fillOpacity:1})
-      .addTo(map).bindPopup(esc(x.name)));
+    stopMarkers = [];
+    if (latlngs.length > 1){
+      routeLine = L.polyline(latlngs, {color:'#facc15', weight:5, opacity:.85}).addTo(map);
+      stopMarkers = t.stops.map(x => L.circleMarker([x.lat, x.lng],
+        {radius:7, color:'#0f172a', weight:2, fillColor:'#94a3b8', fillOpacity:1})
+        .addTo(map).bindPopup(esc(x.name)));
+      if (!fitted){ map.fitBounds(routeLine.getBounds().pad(0.08)); fitted = true; }
+    } else routeLine = null;
     const sel = document.getElementById('myStop');
-    const prevName = localStorage.getItem('bus131_my_stop');
+    const prevName = localStorage.getItem('bus_tracker_my_stop_' + bus.id);
     sel.innerHTML = t.stops.map(x =>
       '<option value="' + x.seq + '">' + esc(x.name) + '</option>').join('');
     const prev = t.stops.find(x => x.name === prevName);
-    sel.value = String(prev ? prev.seq : t.stops.length - 1);
+    sel.value = String(prev ? prev.seq : Math.max(0, t.stops.length - 1));
     sel.onchange = () => {
-      localStorage.setItem('bus131_my_stop', t.stops[Number(sel.value)].name);
+      localStorage.setItem('bus_tracker_my_stop_' + bus.id, t.stops[Number(sel.value)].name);
       render(lastState);
     };
-    if (!fitted){ map.fitBounds(routeLine.getBounds().pad(0.08)); fitted = true; }
   }
-  t.stops.forEach((x, i) => stopMarkers[i].setStyle({
-    fillColor: x.status === 'passed' ? '#22c55e' : x.status === 'current' ? '#facc15' : '#94a3b8'}));
+  t.stops.forEach((x, i) => { if (stopMarkers[i]) stopMarkers[i].setStyle({
+    fillColor: x.status === 'passed' ? '#22c55e' : x.status === 'current' ? '#facc15' : '#94a3b8'}); });
 
   if (p && p.lat != null){
     if (!busMarker){
       busMarker = L.marker([p.lat, p.lng], {icon: L.divIcon({
         className:'', html:'<div class="bus-icon">🚌</div>', iconSize:[36,36], iconAnchor:[18,18]})})
-        .addTo(map).bindPopup('Bus 131 — College Bus');
+        .addTo(map);
     } else busMarker.setLatLng([p.lat, p.lng]);
+    busMarker.bindPopup(esc(bus.name) + ' — College Bus');
+  } else if (busMarker){
+    map.removeLayer(busMarker); busMarker = null;
   }
 
   // My-stop ETA.
   const sel = document.getElementById('myStop');
   const my = t.stops[Number(sel.value || 0)];
   const myEta = document.getElementById('myEta');
-  if (t.status === 'none') myEta.textContent = 'Driver GPS start panna dhaan ETA theriyum';
-  else if (my.status === 'passed') myEta.textContent = 'Bus ' + my.name + ' stop-a kadandhu poachu';
-  else if (my.status === 'current') myEta.textContent = 'Bus ippo ' + my.name + ' stop-la dhaan irukku 🚌';
+  if (!my) myEta.textContent = 'Indha bus-ku innum stops set pannala';
+  else if (t.status === 'none') myEta.textContent = 'Driver GPS start panna dhaan ETA theriyum';
+  else if (my.status === 'passed') myEta.textContent = bus.name + ' ' + my.name + ' stop-a kadandhu poachu';
+  else if (my.status === 'current') myEta.textContent = bus.name + ' ippo ' + my.name + ' stop-la dhaan irukku 🚌';
   else myEta.textContent = my.name + '-ku ' + etaText(my) + ' (' + my.distanceKm + ' km)';
 
   // Route progress list.
-  document.getElementById('routeList').innerHTML = t.stops.map(x =>
-    '<div class="stop-row ' + x.status + '"><div class="dot"></div>' +
-    '<div class="nm">' + esc(x.name) + '</div>' +
-    '<div class="eta">' + (x.status === 'passed' ? 'Kadandhu poachu ✓'
-      : x.status === 'current' ? '<b>Ippo inga</b>'
-      : '<b>' + etaText(x) + '</b><br>' + x.distanceKm + ' km') + '</div></div>'
-  ).join('');
+  document.getElementById('routeList').innerHTML = t.stops.length
+    ? t.stops.map(x =>
+      '<div class="stop-row ' + x.status + '"><div class="dot"></div>' +
+      '<div class="nm">' + esc(x.name) + '</div>' +
+      '<div class="eta">' + (x.status === 'passed' ? 'Kadandhu poachu ✓'
+        : x.status === 'current' ? '<b>Ippo inga</b>'
+        : '<b>' + etaText(x) + '</b><br>' + x.distanceKm + ' km') + '</div></div>'
+    ).join('')
+    : '<p class="muted">Indha bus-ku innum stops illa.</p>';
 }
 
 // Favourite-stop near alert: sound + vibration while the page is open.
 let alertedFor = null;
-function checkNearAlert(t){
+function checkNearAlert(bus){
+  const t = bus.tracking;
   const box = document.getElementById('nearAlert');
   if (!box || !box.checked || t.status !== 'live') return;
   const sel = document.getElementById('myStop');
   const my = t.stops[Number(sel.value || 0)];
   if (!my || my.etaMin == null || my.status === 'passed') return;
-  if (my.etaMin <= 3 && alertedFor !== my.name){
-    alertedFor = my.name;
+  const key = bus.id + ':' + my.name;
+  if (my.etaMin <= 3 && alertedFor !== key){
+    alertedFor = key;
     if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -468,15 +649,20 @@ function checkNearAlert(t){
       o.start(); o.stop(ctx.currentTime + 0.6);
     } catch(e) {}
     document.getElementById('myEta').textContent =
-      '🔔 Bus ' + my.name + ' pakkathula vandhachu! Ready aagunga.';
+      '🔔 ' + bus.name + ' ' + my.name + ' pakkathula vandhachu! Ready aagunga.';
   }
   if (my.etaMin > 5) alertedFor = null;
 }
 
 async function refresh(){
-  try{ const st = await (await fetch('/api/state')).json(); render(st); checkNearAlert(st.tracking); }
-  catch(e){ /* server temporary-a down-na adutha refresh-la sari aagum */ }
+  try{
+    const st = await (await fetch('/api/state')).json();
+    render(st);
+    const bus = currentBus();
+    if (bus) checkNearAlert(bus);
+  } catch(e){ /* server temporary-a down-na adutha refresh-la sari aagum */ }
 }
+paintBoardBtn();
 refresh();
 setInterval(refresh, 5000);
 </script>
