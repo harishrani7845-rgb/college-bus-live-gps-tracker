@@ -3,70 +3,109 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>College Bus Live GPS Tracker — Bus 131</title>
+<title>Bus 131 Live — College Bus GPS Tracker</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
+  *{box-sizing:border-box}
   body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
   header{padding:14px 16px;background:#facc15;color:#111827}
   header h1{margin:0;font-size:20px} header p{margin:4px 0 0;font-size:13px}
-  nav{display:flex;gap:6px;padding:10px;flex-wrap:wrap}
-  nav button{flex:1;padding:10px;border:0;border-radius:10px;background:#1e293b;color:#e2e8f0;font-weight:600}
+  nav{display:flex;gap:6px;padding:10px}
+  nav button{flex:1;padding:11px;border:0;border-radius:10px;background:#1e293b;color:#e2e8f0;font-weight:700;font-size:15px}
   nav button.active{background:#facc15;color:#111827}
-  section{display:none;padding:0 14px 24px} section.active{display:block}
-  #map{height:55vh;border-radius:14px}
+  section{display:none;padding:0 12px 28px} section.active{display:block}
+  #map{height:52vh;min-height:340px;border-radius:14px;z-index:0}
   .card{background:#1e293b;border-radius:14px;padding:14px;margin-top:12px}
-  .big{font-size:28px;font-weight:800;color:#facc15}
-  .btn{padding:12px 16px;border:0;border-radius:10px;font-weight:700;margin:4px 4px 4px 0}
-  .start{background:#22c55e;color:#052e16}.stop{background:#ef4444;color:#fff}
-  .vote{background:#334155;color:#e2e8f0}
+  .card h2{margin:0 0 8px;font-size:17px}
+  .big{font-size:24px;font-weight:800;color:#facc15;line-height:1.25}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;vertical-align:middle}
+  .live{background:#22c55e;color:#052e16}.stale{background:#f59e0b;color:#451a03}
+  .stopped{background:#ef4444;color:#fff}.none{background:#475569;color:#e2e8f0}
   .muted{color:#94a3b8;font-size:13px}
-  ol li{margin:6px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .stat{flex:1;min-width:100px;background:#0f172a;border-radius:10px;padding:10px}
+  .stat .v{font-size:19px;font-weight:800;color:#facc15}
+  .stat .k{font-size:12px;color:#94a3b8}
+  select{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px}
+  .btn{padding:12px 18px;border:0;border-radius:10px;font-weight:800;font-size:16px;margin:4px 4px 4px 0}
+  .start{background:#22c55e;color:#052e16}.start:disabled{background:#334155;color:#64748b}
+  .stop{background:#ef4444;color:#fff}
+  .vote{background:#334155;color:#e2e8f0;padding:9px 14px;font-size:14px}
+  input[type=password]{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;letter-spacing:2px}
+  .stop-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #334155}
+  .stop-row:last-child{border-bottom:0}
+  .dot{width:14px;height:14px;border-radius:50%;flex:none;background:#475569;border:2px solid #94a3b8}
+  .passed .dot{background:#22c55e;border-color:#22c55e}
+  .current .dot{background:#facc15;border-color:#facc15;box-shadow:0 0 0 4px rgba(250,204,21,.3)}
+  .stop-row .nm{flex:1;font-weight:600}
+  .passed .nm{color:#94a3b8;text-decoration:line-through}
+  .current .nm{color:#facc15}
+  .eta{font-size:13px;color:#94a3b8;text-align:right}
+  .eta b{color:#e2e8f0;font-size:15px}
+  .bus-icon{font-size:30px;text-align:center;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 </style>
 </head>
 <body>
 <header>
-  <h1>🚌 Bus 131 — College Bus Live GPS Tracker</h1>
-  <p>Karimangalam → The Kavery Engineering College, M. Kalipatti, Mecheri, Salem District</p>
+  <h1>🚌 Bus 131 — Live GPS Tracker</h1>
+  <p>Karimangalam → The Kavery Engineering College, M. Kalipatti, Mecheri</p>
 </header>
 <nav>
-  <button data-tab="paaru" class="active">Bus Paaru</button>
-  <button data-tab="share">GPS Share</button>
-  <button data-tab="office">Office</button>
+  <button data-tab="paaru" class="active">🚌 Bus Paaru</button>
+  <button data-tab="driver">🔐 Driver Only</button>
   <button data-tab="epdi">Epdi Work Aagum</button>
 </nav>
 
+<!-- Student view: live bus location, next stop, ETA to my stop -->
 <section id="paaru" class="active">
   <div id="map"></div>
+
   <div class="card">
-    <div id="status" class="big">Bus location innum varala</div>
-    <p id="updated" class="muted">Driver GPS Share Start panna dhaan live location theriyum.</p>
-    <p>Seat crowd: <b id="crowd">—</b> · Bus ulla students (headcount): <b id="headcount">0</b></p>
-    <p class="muted">Neenga bus-la irundha vote pannunga (conductor illa):</p>
+    <h2>Bus ippo enga irukku? <span id="badge" class="badge none">WAIT</span></h2>
+    <div id="where" class="big">Driver innum GPS start pannala</div>
+    <p id="updated" class="muted">Driver GPS start panna udane live location inga theriyum.</p>
+    <div class="row">
+      <div class="stat"><div class="v" id="nextStop">—</div><div class="k">Adutha stop</div></div>
+      <div class="stat"><div class="v" id="nextEta">—</div><div class="k">Adutha stop-ku time (approx)</div></div>
+      <div class="stat"><div class="v" id="speed">—</div><div class="k">Bus speed</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>En stop-ku eppo varum?</h2>
+    <select id="myStop"></select>
+    <p id="myEta" class="big" style="margin-top:10px">Stop select pannunga</p>
+    <p class="muted">ETA approx dhaan — traffic, stop-la nikura time poruthu konjam maarum.</p>
+  </div>
+
+  <div class="card">
+    <h2>Route — ella stops-um</h2>
+    <div id="routeList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Seat crowd</h2>
+    <p>Ippo crowd: <b id="crowd">—</b></p>
+    <p class="muted">Bus-la irundha vote pannunga (conductor illa):</p>
     <button class="btn vote" onclick="vote('empty')">Empty</button>
     <button class="btn vote" onclick="vote('medium')">Medium</button>
     <button class="btn vote" onclick="vote('full')">Full</button>
-    <br>
-    <button class="btn vote" onclick="board('boarded')">Naan eriten</button>
-    <button class="btn vote" onclick="board('alighted')">Erangiten</button>
   </div>
 </section>
 
-<section id="share">
+<!-- Driver only: GPS sharing needs the driver code -->
+<section id="driver">
   <div class="card">
-    <h2>GPS Share (Driver / bus ulla irukkavanga)</h2>
-    <p>GPS device vaanga thevai illa — indha phone GPS dhaan bus GPS.</p>
-    <button class="btn start" id="startBtn" onclick="startShare()">▶ Start</button>
-    <button class="btn stop" onclick="stopShare()">■ Stop</button>
-    <p id="shareStatus" class="muted">Start tap panni, location permission Allow kudunga. Page open-la vechirunga.</p>
-  </div>
-</section>
-
-<section id="office">
-  <div class="card">
-    <h2>College Office View</h2>
-    <p id="officeStatus">—</p>
-    <h3>Route stops</h3>
-    <ol id="stops"></ol>
+    <h2>🔐 Driver Only — GPS Share</h2>
+    <p>Indha page <b>bus driver-ku mattum dhaan</b>. Students GPS start panna mudiyaadhu.
+       Driver code enter panna dhaan Start button work aagum.</p>
+    <input type="password" id="driverCode" placeholder="Driver code" autocomplete="off"
+           oninput="document.getElementById('startBtn').disabled = this.value.trim().length < 4">
+    <div style="margin-top:12px">
+      <button class="btn start" id="startBtn" disabled onclick="startShare()">▶ Start GPS</button>
+      <button class="btn stop" onclick="stopShare()">■ Stop</button>
+    </div>
+    <p id="shareStatus" class="muted">Driver code → Start → location Allow. Page open-la vechirunga, trip mudinja Stop pannunga.</p>
   </div>
 </section>
 
@@ -74,11 +113,11 @@
   <div class="card">
     <h2>Epdi Work Aagum</h2>
     <ol>
-      <li>Bus-la irukka oruthar (driver/student) <b>GPS Share → Start</b> tap pannuvaanga, location Allow kuduppaanga.</li>
-      <li>Phone GPS location server-ku continuous-a pogum.</li>
-      <li>Students <b>Bus Paaru</b>-la bus live map-la, last-updated time-oda paapanga.</li>
-      <li>Seat crowd conductor illama students vote (Empty/Medium/Full) + headcount-la theriyum.</li>
-      <li>Stop panna "Sharing stopped"-nu theriyum; pazhaya location poi live-nu kaattaadhu.</li>
+      <li><b>Driver mattum</b> driver code enter panni <b>Start GPS</b> tap pannuvaaru, location Allow kuduppaaru. GPS device vaanga thevai illa — driver phone GPS dhaan bus GPS.</li>
+      <li>Bus location server-ku continuous-a pogum.</li>
+      <li>Students <b>Bus Paaru</b>-la bus ippo enga irukku, adutha stop enna, <b>en stop-ku eppo varum</b> (approx ETA) ellaame live-a paapanga.</li>
+      <li>Seat crowd conductor illama students vote-la theriyum.</li>
+      <li>Driver Stop panna "Sharing stopped"-nu theriyum; pazhaya location-a poi live-nu kaattaadhu.</li>
     </ol>
     <p class="muted">Solo project — Harish, The Kavery Engineering College. Submit: 25/12/2026.</p>
   </div>
@@ -86,10 +125,11 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const map = L.map('map').setView([11.85, 78.05], 10);
+const map = L.map('map').setView([12.05, 78.05], 10);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   {attribution:'© OpenStreetMap contributors'}).addTo(map);
-let marker = null, watchId = null;
+let busMarker = null, routeLine = null, stopMarkers = [], fitted = false;
+let watchId = null, lastState = null;
 
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
@@ -99,78 +139,136 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   if (b.dataset.tab === 'paaru') setTimeout(() => map.invalidateSize(), 100);
 });
 
-async function post(path, body){
-  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},
+async function post(path, body, headers){
+  const r = await fetch(path, {method:'POST',
+    headers:Object.assign({'Content-Type':'application/json'}, headers || {}),
     body: JSON.stringify(body)});
-  return r.json();
+  return {status: r.status, data: await r.json().catch(() => ({}))};
 }
 const vote = level => post('/api/crowd', {level}).then(refresh);
-const board = action => post('/api/board', {action}).then(refresh);
+
+function driverCode(){ return document.getElementById('driverCode').value.trim(); }
 
 function startShare(){
+  const status = document.getElementById('shareStatus');
   if (!navigator.geolocation){
-    document.getElementById('shareStatus').textContent = 'Indha phone-la GPS location support illa.';
+    status.textContent = 'Indha phone-la GPS location support illa.';
     return;
   }
-  document.getElementById('shareStatus').textContent = 'GPS theditu irukku… permission Allow kudunga.';
+  status.textContent = 'GPS theditu irukku… location permission Allow kudunga.';
   watchId = navigator.geolocation.watchPosition(async pos => {
     const {latitude:lat, longitude:lng, speed} = pos.coords;
-    await post('/api/ping', {lat, lng, kind:'live',
-      speedKmh: speed == null ? null : Math.round(speed * 3.6)});
-    document.getElementById('shareStatus').textContent =
-      'Live share aagudhu ✅ ' + new Date().toLocaleTimeString();
+    const r = await post('/api/ping',
+      {lat, lng, kind:'live', speedKmh: speed == null ? null : Math.round(speed * 3.6)},
+      {'x-driver-code': driverCode()});
+    if (r.status === 401){
+      status.textContent = '❌ Driver code thappu. Correct code enter panni marubadiyum Start pannunga.';
+      navigator.geolocation.clearWatch(watchId); watchId = null;
+      return;
+    }
+    status.textContent = 'Live share aagudhu ✅ ' + new Date().toLocaleTimeString() +
+      ' — students ippo bus-a live-a paapanga.';
   }, err => {
-    document.getElementById('shareStatus').textContent =
-      'Location kedaikala: ' + err.message + ' — permission Allow kuduthu marubadiyum Start pannunga.';
+    status.textContent = 'Location kedaikala: ' + err.message +
+      ' — permission Allow kuduthu marubadiyum Start pannunga.';
   }, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
 }
 
 async function stopShare(){
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
-  await post('/api/ping', {kind:'stopped'});
-  document.getElementById('shareStatus').textContent = 'Sharing stopped.';
+  const r = await post('/api/ping', {kind:'stopped'}, {'x-driver-code': driverCode()});
+  document.getElementById('shareStatus').textContent =
+    r.status === 401 ? '❌ Driver code thappu, Stop aagala.' : 'Sharing stopped. Trip mudinjachu.';
   refresh();
 }
 
+function etaText(stop){
+  if (!stop || stop.etaMin == null) return '—';
+  if (stop.status === 'current') return 'Ippo inga dhaan irukku';
+  if (stop.etaMin <= 1) return 'Vandhachu / varapogudhu';
+  return '~' + stop.etaMin + ' min';
+}
+
+function render(s){
+  lastState = s;
+  const t = s.tracking, p = s.latestPing;
+  const badge = document.getElementById('badge');
+  const labels = {live:'● LIVE', stale:'SIGNAL WEAK', stopped:'STOPPED', none:'WAIT'};
+  badge.className = 'badge ' + t.status;
+  badge.textContent = labels[t.status] || t.status;
+
+  const where = document.getElementById('where');
+  const updated = document.getElementById('updated');
+  if (t.status === 'none'){
+    where.textContent = 'Driver innum GPS start pannala';
+    updated.textContent = 'Driver GPS start panna udane live location inga theriyum.';
+  } else {
+    where.textContent = t.atStop
+      ? 'Bus ippo ' + t.nearestStop + ' stop-la irukku'
+      : 'Bus ' + t.between[0] + ' → ' + t.between[1] + ' naduvula irukku';
+    const time = new Date(t.lastUpdatedAt).toLocaleTimeString();
+    updated.textContent =
+      (t.status === 'live' ? 'Live update: ' + time
+        : t.status === 'stale' ? 'Signal weak — kadaisi update ' + t.ageSec + ' seconds munnadi (' + time + ')'
+        : 'Driver sharing stop pannitaaru — kadaisi location (' + time + ')') +
+      ' · Pakkathula irukka stop: ' + t.nearestStop + ' (' + t.nearestStopKm + ' km)';
+  }
+  document.getElementById('nextStop').textContent = t.nextStop || '—';
+  document.getElementById('nextEta').textContent =
+    t.nextStopEtaMin == null ? '—' : '~' + t.nextStopEtaMin + ' min';
+  document.getElementById('speed').textContent =
+    t.speedKmh == null ? '—' : t.speedKmh + ' km/h';
+  document.getElementById('crowd').textContent =
+    s.crowd.level ? s.crowd.level.toUpperCase() + ' (' + s.crowd.total + ' votes)' : 'innum vote varala';
+
+  // Route line + stop markers (drawn once, recoloured on refresh).
+  const latlngs = t.stops.map(x => [x.lat, x.lng]);
+  if (!routeLine){
+    routeLine = L.polyline(latlngs, {color:'#facc15', weight:5, opacity:.85}).addTo(map);
+    stopMarkers = t.stops.map(x => L.circleMarker([x.lat, x.lng],
+      {radius:7, color:'#0f172a', weight:2, fillColor:'#94a3b8', fillOpacity:1})
+      .addTo(map).bindPopup(x.name));
+    const sel = document.getElementById('myStop');
+    sel.innerHTML = t.stops.map(x => '<option value="' + x.seq + '">' + x.name + '</option>').join('');
+    sel.value = String(t.stops.length - 1);
+    sel.onchange = () => render(lastState);
+    map.fitBounds(routeLine.getBounds().pad(0.08));
+    fitted = true;
+  }
+  t.stops.forEach((x, i) => stopMarkers[i].setStyle({
+    fillColor: x.status === 'passed' ? '#22c55e' : x.status === 'current' ? '#facc15' : '#94a3b8'}));
+
+  if (p && p.lat != null){
+    if (!busMarker){
+      busMarker = L.marker([p.lat, p.lng], {icon: L.divIcon({
+        className:'', html:'<div class="bus-icon">🚌</div>', iconSize:[36,36], iconAnchor:[18,18]})})
+        .addTo(map).bindPopup('Bus 131 — College Bus');
+    } else busMarker.setLatLng([p.lat, p.lng]);
+  }
+
+  // My-stop ETA.
+  const sel = document.getElementById('myStop');
+  const my = t.stops[Number(sel.value || 0)];
+  const myEta = document.getElementById('myEta');
+  if (t.status === 'none') myEta.textContent = 'Driver GPS start panna dhaan ETA theriyum';
+  else if (my.status === 'passed') myEta.textContent = 'Bus ' + my.name + ' stop-a kadandhu poachu';
+  else if (my.status === 'current') myEta.textContent = 'Bus ippo ' + my.name + ' stop-la dhaan irukku 🚌';
+  else myEta.textContent = my.name + '-ku ' + etaText(my) + ' (' + my.distanceKm + ' km)';
+
+  // Route progress list.
+  document.getElementById('routeList').innerHTML = t.stops.map(x =>
+    '<div class="stop-row ' + x.status + '"><div class="dot"></div>' +
+    '<div class="nm">' + x.name + '</div>' +
+    '<div class="eta">' + (x.status === 'passed' ? 'Kadandhu poachu ✓'
+      : x.status === 'current' ? '<b>Ippo inga</b>'
+      : '<b>' + etaText(x) + '</b><br>' + x.distanceKm + ' km') + '</div></div>'
+  ).join('');
+}
+
 async function refresh(){
-  try{
-    const s = await (await fetch('/api/state')).json();
-    document.getElementById('stops').innerHTML =
-      s.bus.stops.map(x => '<li>' + x.name + '</li>').join('');
-    document.getElementById('crowd').textContent =
-      s.crowd.level ? s.crowd.level.toUpperCase() + ' (' + s.crowd.total + ' votes)' : 'innum vote varala';
-    document.getElementById('headcount').textContent = s.boardingCount;
-    const p = s.latestPing, st = document.getElementById('status'),
-          up = document.getElementById('updated');
-    if (!p){
-      st.textContent = 'Bus location innum varala';
-      up.textContent = 'Driver GPS Share Start panna dhaan live location theriyum.';
-      document.getElementById('officeStatus').textContent = 'Bus 131 — innum connect aagala.';
-      return;
-    }
-    const ageSec = Math.round((Date.now() - p.at) / 1000);
-    if (p.kind === 'stopped'){
-      st.textContent = 'Sharing stopped';
-      up.textContent = 'Kadaisi update: ' + new Date(p.at).toLocaleTimeString();
-    } else if (ageSec > 60){
-      st.textContent = 'Signal weak — pazhaya location';
-      up.textContent = 'Kadaisi update ' + ageSec + ' seconds munnadi (' +
-        new Date(p.at).toLocaleTimeString() + ')';
-    } else {
-      st.textContent = 'College Bus · Bus 131 LIVE' +
-        (p.speedKmh != null ? ' · ' + p.speedKmh + ' km/h' : '');
-      up.textContent = 'Updated: ' + new Date(p.at).toLocaleTimeString();
-    }
-    document.getElementById('officeStatus').textContent =
-      'Bus 131 — ' + st.textContent + ' · ' + up.textContent;
-    if (p.lat != null){
-      if (!marker) marker = L.marker([p.lat, p.lng]).addTo(map)
-        .bindPopup('College Bus · Bus 131');
-      else marker.setLatLng([p.lat, p.lng]);
-      map.panTo([p.lat, p.lng]);
-    }
-  }catch(e){ /* server temporary-a down-na adutha refresh-la sari aagum */ }
+  try{ render(await (await fetch('/api/state')).json()); }
+  catch(e){ /* server temporary-a down-na adutha refresh-la sari aagum */ }
 }
 refresh();
 setInterval(refresh, 5000);

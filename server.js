@@ -1,40 +1,160 @@
 // College Bus Live GPS Tracker — dependency-free Node.js server.
-// A phone inside the bus shares browser GPS; students see the live bus,
-// seat crowd (student vote, no conductor) and boarding headcount.
+// Only the driver (with the driver code) can share the bus GPS location.
+// Students open the same link and see where Bus 131 is now, which stop it
+// is near, and roughly when it will reach their stop.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
 const PORT = process.env.PORT || 3000;
+// Driver code: only the bus driver should know this. Change it here (or set
+// the DRIVER_CODE environment variable) before giving the link to students.
+const DRIVER_CODE = process.env.DRIVER_CODE || "BUS131";
 
+// Route stops in order, with map coordinates (Karimangalam -> college).
 const STOPS = [
-  "Karimangalam",
-  "Dharmapuri New Bus Stand",
-  "Adhiyaman Kottai",
-  "Gengalapuram",
-  "Bagalahalli",
-  "Palayampudur",
-  "Thoppur",
-  "Mecheri",
-  "M. Kalipatti",
-  "The Kavery Engineering College",
+  { name: "Karimangalam", lat: 12.31243, lng: 78.20346 },
+  { name: "Dharmapuri New Bus Stand", lat: 12.08456, lng: 78.12734 },
+  { name: "Adhiyaman Kottai", lat: 12.07553, lng: 78.12128 },
+  { name: "Gengalapuram", lat: 12.0313, lng: 78.10501 },
+  { name: "Bagalahalli", lat: 12.03563, lng: 78.09311 },
+  { name: "Palayampudur", lat: 12.02432, lng: 78.09845 },
+  { name: "Thoppur", lat: 11.94178, lng: 78.05 },
+  { name: "Mecheri", lat: 11.82498, lng: 77.906 },
+  { name: "M. Kalipatti", lat: 11.83382, lng: 77.94302 },
+  { name: "The Kavery Engineering College", lat: 11.82758, lng: 77.93571 },
 ];
 
-// In-memory state (resets on restart — fine for a college project demo;
+// In-memory state (resets on restart — fine for a college project;
 // swap for a database for production use).
 const state = {
-  bus: {
-    name: "Bus 131",
-    routeLabel: "Karimangalam → The Kavery Engineering College",
-    college:
-      "The Kavery Engineering College, M. Kalipatti, Mecheri, Salem District, Tamil Nadu 636453",
-    stops: STOPS.map((name, seq) => ({ name, seq })),
-  },
   latestPing: null, // {lat,lng,speedKmh,kind:'live'|'stopped',at}
   trail: [],
   crowdVotes: [], // {level:'empty'|'medium'|'full', at}
-  boardingCount: 0,
 };
+
+const toRad = (d) => (d * Math.PI) / 180;
+
+// Straight-line distance between two points, in km.
+function haversineKm(a, b) {
+  const R = 6371;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// Cumulative distance of each stop from the route start, in km.
+// A 1.25 factor approximates road distance vs straight-line distance.
+const ROAD_FACTOR = 1.25;
+const stopDistanceKm = [0];
+for (let i = 1; i < STOPS.length; i++) {
+  stopDistanceKm.push(
+    stopDistanceKm[i - 1] + haversineKm(STOPS[i - 1], STOPS[i]) * ROAD_FACTOR
+  );
+}
+const routeLengthKm = stopDistanceKm[stopDistanceKm.length - 1];
+
+// Project the bus position onto the route line to find how far along the
+// route it is, which two stops it is between, and the nearest stop.
+function locateOnRoute(ping) {
+  let best = null;
+  for (let i = 0; i < STOPS.length - 1; i++) {
+    const a = STOPS[i];
+    const b = STOPS[i + 1];
+    // Local flat-earth approximation is accurate enough at this scale.
+    const kx = 111.32 * Math.cos(toRad((a.lat + b.lat) / 2));
+    const ky = 110.57;
+    const ax = a.lng * kx, ay = a.lat * ky;
+    const bx = b.lng * kx, by = b.lat * ky;
+    const px = ping.lng * kx, py = ping.lat * ky;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+    const cx = ax + t * dx, cy = ay + t * dy;
+    const offRouteKm = Math.hypot(px - cx, py - cy);
+    if (!best || offRouteKm < best.offRouteKm) {
+      best = {
+        segmentIndex: i,
+        fraction: t,
+        offRouteKm,
+        alongKm:
+          stopDistanceKm[i] +
+          t * (stopDistanceKm[i + 1] - stopDistanceKm[i]),
+      };
+    }
+  }
+  let nearestIndex = 0;
+  let nearestKm = Infinity;
+  STOPS.forEach((s, i) => {
+    const d = haversineKm(ping, s);
+    if (d < nearestKm) { nearestKm = d; nearestIndex = i; }
+  });
+  return { ...best, nearestIndex, nearestKm };
+}
+
+// Build the student-facing tracking summary: where the bus is, next stop,
+// and approximate ETA to every upcoming stop.
+function trackingSummary() {
+  const ping = state.latestPing;
+  if (!ping || ping.lat == null) {
+    return {
+      status: "none",
+      message: "Driver innum GPS start pannala",
+      stops: STOPS.map((s, i) => ({ ...s, seq: i, status: "upcoming", distanceKm: null, etaMin: null })),
+    };
+  }
+  const ageSec = Math.round((Date.now() - ping.at) / 1000);
+  const status = ping.kind === "stopped" ? "stopped" : ageSec > 60 ? "stale" : "live";
+  const loc = locateOnRoute(ping);
+  // Use the bus's real speed when moving; otherwise a typical route speed.
+  const speedKmh =
+    ping.speedKmh != null && ping.speedKmh >= 10
+      ? Math.min(ping.speedKmh, 65)
+      : 35;
+  const atStop = loc.nearestKm <= 0.4; // within 400 m of a stop
+  const nextIndex = atStop
+    ? Math.min(loc.nearestIndex + 1, STOPS.length - 1)
+    : loc.segmentIndex + 1;
+
+  const stops = STOPS.map((s, i) => {
+    const remainingKm = stopDistanceKm[i] - loc.alongKm;
+    let stopStatus = "upcoming";
+    if (atStop && i === loc.nearestIndex) stopStatus = "current";
+    else if (remainingKm < -0.4) stopStatus = "passed";
+    else if (!atStop && i === loc.segmentIndex) stopStatus = "passed";
+    return {
+      ...s,
+      seq: i,
+      status: stopStatus,
+      distanceKm: stopStatus === "passed" ? null : Math.max(0, Math.round(remainingKm * 10) / 10),
+      etaMin:
+        stopStatus === "passed"
+          ? null
+          : Math.max(0, Math.round((Math.max(0, remainingKm) / speedKmh) * 60)),
+    };
+  });
+
+  return {
+    status,
+    ageSec,
+    lastUpdatedAt: ping.at,
+    speedKmh: ping.speedKmh,
+    etaSpeedKmh: speedKmh,
+    nearestStop: STOPS[loc.nearestIndex].name,
+    nearestStopKm: Math.round(loc.nearestKm * 10) / 10,
+    atStop,
+    between: atStop
+      ? null
+      : [STOPS[loc.segmentIndex].name, STOPS[loc.segmentIndex + 1].name],
+    nextStop: STOPS[nextIndex].name,
+    nextStopEtaMin: stops[nextIndex].etaMin,
+    routeLengthKm: Math.round(routeLengthKm * 10) / 10,
+    stops,
+  };
+}
 
 function crowdSummary() {
   const cutoff = Date.now() - 15 * 60 * 1000;
@@ -50,19 +170,23 @@ function crowdSummary() {
 
 function publicState() {
   return {
-    bus: state.bus,
+    bus: {
+      name: "Bus 131",
+      routeLabel: "Karimangalam → The Kavery Engineering College",
+      college:
+        "The Kavery Engineering College, M. Kalipatti, Mecheri, Salem District, Tamil Nadu 636453",
+    },
     latestPing: state.latestPing,
     trail: state.trail.slice(-50),
+    tracking: trackingSummary(),
     crowd: crowdSummary(),
-    boardingCount: state.boardingCount,
     serverNow: new Date().toISOString(),
   };
 }
 
 function sendJson(res, code, obj) {
-  const body = JSON.stringify(obj);
   res.writeHead(code, { "Content-Type": "application/json" });
-  res.end(body);
+  res.end(JSON.stringify(obj));
 }
 
 function readBody(req) {
@@ -82,17 +206,26 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, publicState());
   }
 
+  // Driver-only: GPS pings are accepted only with the correct driver code
+  // (sent as the x-driver-code header or a driverCode field in the body).
   if (req.method === "POST" && url.pathname === "/api/ping") {
     const b = await readBody(req);
+    const code = req.headers["x-driver-code"] || b.driverCode;
+    if (code !== DRIVER_CODE) {
+      return sendJson(res, 401, { ok: false, error: "Driver code thappu. Driver mattum dhaan GPS start panna mudiyum." });
+    }
     const kind = b.kind === "stopped" ? "stopped" : "live";
     const lat = Number(b.lat), lng = Number(b.lng);
     if (kind === "live" && (!isFinite(lat) || !isFinite(lng))) {
       return sendJson(res, 400, { ok: false, error: "lat/lng required" });
     }
+    // A stopped ping keeps the last known position so students can still
+    // see where the bus last was.
+    const prev = state.latestPing;
     const ping = {
-      lat: isFinite(lat) ? lat : null,
-      lng: isFinite(lng) ? lng : null,
-      speedKmh: isFinite(Number(b.speedKmh)) ? Number(b.speedKmh) : null,
+      lat: isFinite(lat) ? lat : prev ? prev.lat : null,
+      lng: isFinite(lng) ? lng : prev ? prev.lng : null,
+      speedKmh: isFinite(Number(b.speedKmh)) && b.speedKmh != null ? Number(b.speedKmh) : null,
       kind,
       at: Date.now(),
     };
@@ -108,15 +241,6 @@ const server = http.createServer(async (req, res) => {
     }
     state.crowdVotes.push({ level: b.level, at: Date.now() });
     return sendJson(res, 200, { ok: true, crowd: crowdSummary() });
-  }
-
-  if (req.method === "POST" && url.pathname === "/api/board") {
-    const b = await readBody(req);
-    if (b.action === "boarded") state.boardingCount++;
-    else if (b.action === "alighted") {
-      state.boardingCount = Math.max(0, state.boardingCount - 1);
-    } else return sendJson(res, 400, { ok: false, error: "action must be boarded|alighted" });
-    return sendJson(res, 200, { ok: true, boardingCount: state.boardingCount });
   }
 
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
