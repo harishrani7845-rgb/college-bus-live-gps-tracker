@@ -6,6 +6,22 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
+// App icons (PWA / iPhone Home Screen). The PNG files live in public/;
+// icon-data.js holds the same PNGs as base64 so the icons still serve
+// in deployments where the binary files are not present.
+let ICON_DATA = {};
+try { ICON_DATA = require("./public/icon-data.js"); } catch (e) { ICON_DATA = {}; }
+
+const STATIC_FILES = {
+  "/manifest.webmanifest": "application/manifest+json",
+  "/apple-touch-icon.png": "image/png",
+  "/icon-192.png": "image/png",
+  "/icon-512.png": "image/png",
+  "/icon-maskable-512.png": "image/png",
+  "/favicon.png": "image/png",
+  "/favicon.ico": "image/png",
+};
+
 const PORT = process.env.PORT || 3000;
 // Driver code: only the bus driver should know this. Change it here (or set
 // the DRIVER_CODE environment variable) before giving the link to students.
@@ -343,6 +359,27 @@ const server = http.createServer(async (req, res) => {
       if (err) { res.writeHead(500); return res.end("index.html missing"); }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(data);
+    });
+    return;
+  }
+
+  // PWA manifest + app icons (iPhone Home Screen / Android install).
+  if (req.method === "GET" && STATIC_FILES[url.pathname]) {
+    const type = STATIC_FILES[url.pathname];
+    const name = url.pathname === "/favicon.ico" ? "favicon.png" : url.pathname.slice(1);
+    const file = path.join(__dirname, "public", name);
+    fs.readFile(file, (err, data) => {
+      if (!err) {
+        res.writeHead(200, { "Content-Type": type, "Cache-Control": "public, max-age=86400" });
+        return res.end(data);
+      }
+      const embedded = ICON_DATA[url.pathname] || ICON_DATA["/" + name];
+      if (embedded) {
+        res.writeHead(200, { "Content-Type": type, "Cache-Control": "public, max-age=86400" });
+        return res.end(Buffer.from(embedded, "base64"));
+      }
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("Not found");
     });
     return;
   }
