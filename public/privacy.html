@@ -25,13 +25,20 @@ the app uses and why.</p>
 <ul>
   <li>The app asks for location permission <b>only</b> so the bus driver can
       share the bus GPS location. Location is used only when the driver opens
-      the Driver Only page, enters the driver code and taps <b>Start GPS</b>.</li>
+      the Driver screen/page, enters the driver code and taps <b>Start GPS</b>.</li>
   <li>While sharing is on, the bus location is sent to the tracker server and
       shown live to students so they can see where the bus is and when it will
       reach their stop.</li>
   <li>Students who only view the bus do not need to share their location.</li>
-  <li>There is <b>no background location tracking</b>. Sharing stops when the
-      driver taps Stop or closes the app/page.</li>
+  <li>In the Android app, after the driver taps <b>Start GPS</b> and allows
+      location, sharing continues in the background while the trip is on —
+      even if the driver leaves the app, uses other apps, or turns the
+      screen off. A persistent notification ("GPS ON") is always visible
+      while sharing, and sharing stops as soon as the driver taps
+      <b>Stop GPS</b> in the app or in that notification. Location is never
+      collected when sharing is off.</li>
+  <li>On the website (browser), sharing works only while the Driver page
+      stays open; closing the page stops it.</li>
   <li>The server keeps only the latest bus position in memory. It is not
       stored in a database and is cleared when the server restarts.</li>
 </ul>
