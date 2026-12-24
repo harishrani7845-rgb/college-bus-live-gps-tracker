@@ -37,8 +37,18 @@ and ETAs are calculated from them.
    current or upcoming with ETA minutes. ETA uses the bus's live speed when
    moving (typical route speed otherwise) and is labelled approximate.
 5. **Seat crowd without a conductor:** students inside the bus vote
-   Empty / Medium / Full (majority of recent votes is shown).
-6. Driver taps **Stop** at the end of the trip; students then see
+   Empty / Medium / Full (majority of recent votes is shown), and tap
+   "Naan eriten / Erangiten" for a live passenger count inside the bus
+   (one phone = one count; driver/office can reset it to 0 with the code).
+6. **Office / Admin stops:** with the code, the college office can add a new
+   stop after any existing stop (name + GPS "use my current location" or
+   manual lat/lng), edit, delete and reorder stops from the **Office** tab.
+   Changes appear immediately for all students. Stops are kept in server
+   memory, so they reset to the original 10 stops if the free server
+   restarts — a database is future work for permanent storage.
+7. Tab deep-links: `#bus`, `#driver`, `#office`, `#epdi`. Privacy policy at
+   `/privacy`.
+8. Driver taps **Stop** at the end of the trip; students then see
    "Sharing stopped" with the last known location — stale data is never
    shown as live.
 
@@ -67,6 +77,12 @@ environment variable). Give the code only to the bus driver.
 | GET    | `/api/state` | —                                                        | Bus, latest ping, tracking (position, next stop, per-stop ETA), crowd |
 | POST   | `/api/ping`  | `{lat, lng, speedKmh, kind}` + `x-driver-code` header    | Driver GPS update (401 without correct code) |
 | POST   | `/api/crowd` | `{level: "empty"\|"medium"\|"full"}`                     | Student seat-crowd vote |
+| POST   | `/api/board` | `{action: "board"\|"alight"}`                            | Passenger count +1 / -1 |
+| POST   | `/api/admin/stops` | `{name, afterIndex, lat, lng}` + `x-admin-code`    | Add a stop (401 without code) |
+| PUT/DELETE | `/api/admin/stops/:i` | + `x-admin-code`                              | Edit / delete a stop |
+| POST   | `/api/admin/stops/:i/move` | `{direction: -1\|1}` + `x-admin-code`       | Reorder a stop |
+| POST   | `/api/admin/count/reset` | + `x-admin-code`                               | Reset passenger count to 0 |
+| GET    | `/privacy`   | —                                                        | Privacy policy page |
 
 State is kept in memory (resets on restart) — enough for a college project;
 swap in a database for production.

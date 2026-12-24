@@ -12,7 +12,7 @@ const PORT = process.env.PORT || 3000;
 const DRIVER_CODE = process.env.DRIVER_CODE || "BUS131";
 
 // Route stops in order, with map coordinates (Karimangalam -> college).
-const STOPS = [
+let STOPS = [
   { name: "Karimangalam", lat: 12.31243, lng: 78.20346 },
   { name: "Dharmapuri New Bus Stand", lat: 12.08456, lng: 78.12734 },
   { name: "Adhiyaman Kottai", lat: 12.07553, lng: 78.12128 },
@@ -31,6 +31,7 @@ const state = {
   latestPing: null, // {lat,lng,speedKmh,kind:'live'|'stopped',at}
   trail: [],
   crowdVotes: [], // {level:'empty'|'medium'|'full', at}
+  passengerCount: 0, // students inside the bus (board/alight taps)
 };
 
 const toRad = (d) => (d * Math.PI) / 180;
@@ -49,13 +50,19 @@ function haversineKm(a, b) {
 // Cumulative distance of each stop from the route start, in km.
 // A 1.25 factor approximates road distance vs straight-line distance.
 const ROAD_FACTOR = 1.25;
-const stopDistanceKm = [0];
-for (let i = 1; i < STOPS.length; i++) {
-  stopDistanceKm.push(
-    stopDistanceKm[i - 1] + haversineKm(STOPS[i - 1], STOPS[i]) * ROAD_FACTOR
-  );
+let stopDistanceKm = [0];
+let routeLengthKm = 0;
+// Recompute route distances whenever the Office adds/edits/removes a stop.
+function recomputeRoute() {
+  stopDistanceKm = [0];
+  for (let i = 1; i < STOPS.length; i++) {
+    stopDistanceKm.push(
+      stopDistanceKm[i - 1] + haversineKm(STOPS[i - 1], STOPS[i]) * ROAD_FACTOR
+    );
+  }
+  routeLengthKm = stopDistanceKm[stopDistanceKm.length - 1];
 }
-const routeLengthKm = stopDistanceKm[stopDistanceKm.length - 1];
+recomputeRoute();
 
 // Project the bus position onto the route line to find how far along the
 // route it is, which two stops it is between, and the nearest stop.
@@ -176,10 +183,12 @@ function publicState() {
       college:
         "The Kavery Engineering College, M. Kalipatti, Mecheri, Salem District, Tamil Nadu 636453",
     },
+    stops: STOPS.map((s, i) => ({ ...s, seq: i })),
     latestPing: state.latestPing,
     trail: state.trail.slice(-50),
     tracking: trackingSummary(),
     crowd: crowdSummary(),
+    passengerCount: state.passengerCount,
     serverNow: new Date().toISOString(),
   };
 }
@@ -234,6 +243,81 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true });
   }
 
+
+  // Office / Admin stop management. Same code check as the driver ping:
+  // only someone with the code can add, edit, delete or reorder stops.
+  // Stops are kept in memory, so they reset when the server restarts;
+  // a database would be needed for permanent storage.
+  const isAdmin = (req, b) =>
+    (req.headers["x-admin-code"] || req.headers["x-driver-code"] || (b && b.code)) === DRIVER_CODE;
+  const validStop = (name, lat, lng) =>
+    typeof name === "string" && name.trim().length > 0 && name.trim().length <= 80 &&
+    isFinite(lat) && lat >= -90 && lat <= 90 && isFinite(lng) && lng >= -180 && lng <= 180;
+
+  if (req.method === "POST" && url.pathname === "/api/admin/stops") {
+    const b = await readBody(req);
+    if (!isAdmin(req, b)) return sendJson(res, 401, { ok: false, error: "Office code thappu." });
+    const name = String(b.name || "").trim();
+    const lat = Number(b.lat), lng = Number(b.lng);
+    if (!validStop(name, lat, lng)) {
+      return sendJson(res, 400, { ok: false, error: "Stop name + correct lat/lng venum." });
+    }
+    let after = Number.isInteger(b.afterIndex) ? b.afterIndex : STOPS.length - 1;
+    after = Math.max(-1, Math.min(after, STOPS.length - 1));
+    STOPS.splice(after + 1, 0, { name, lat, lng });
+    recomputeRoute();
+    return sendJson(res, 200, { ok: true, stops: STOPS });
+  }
+
+  const stopMatch = url.pathname.match(/^\/api\/admin\/stops\/(\d+)(\/move)?$/);
+  if (stopMatch && ["PUT", "PATCH", "DELETE", "POST"].includes(req.method)) {
+    const b = await readBody(req);
+    if (!isAdmin(req, b)) return sendJson(res, 401, { ok: false, error: "Office code thappu." });
+    const i = Number(stopMatch[1]);
+    if (i < 0 || i >= STOPS.length) return sendJson(res, 404, { ok: false, error: "Stop illa." });
+    if (stopMatch[2] === "/move" && req.method === "POST") {
+      const dir = b.direction === -1 ? -1 : 1;
+      const j = i + dir;
+      if (j < 0 || j >= STOPS.length) return sendJson(res, 400, { ok: false, error: "Move panna mudiyaadhu." });
+      [STOPS[i], STOPS[j]] = [STOPS[j], STOPS[i]];
+    } else if (req.method === "DELETE") {
+      if (STOPS.length <= 2) return sendJson(res, 400, { ok: false, error: "Kuraindhadhu 2 stops venum." });
+      STOPS.splice(i, 1);
+    } else if (req.method === "PUT" || req.method === "PATCH") {
+      const name = String(b.name != null ? b.name : STOPS[i].name).trim();
+      const lat = b.lat != null ? Number(b.lat) : STOPS[i].lat;
+      const lng = b.lng != null ? Number(b.lng) : STOPS[i].lng;
+      if (!validStop(name, lat, lng)) {
+        return sendJson(res, 400, { ok: false, error: "Stop name + correct lat/lng venum." });
+      }
+      STOPS[i] = { name, lat, lng };
+    } else {
+      return sendJson(res, 405, { ok: false, error: "Method not allowed" });
+    }
+    recomputeRoute();
+    return sendJson(res, 200, { ok: true, stops: STOPS });
+  }
+
+
+  // Passenger count: students inside the bus tap board/alight.
+  // Secondary feature next to the seat-crowd vote; live map/ETA stays main.
+  if (req.method === "POST" && url.pathname === "/api/board") {
+    const b = await readBody(req);
+    if (b.action === "board") state.passengerCount += 1;
+    else if (b.action === "alight") state.passengerCount = Math.max(0, state.passengerCount - 1);
+    else return sendJson(res, 400, { ok: false, error: "action must be board|alight" });
+    return sendJson(res, 200, { ok: true, passengerCount: state.passengerCount });
+  }
+
+  // Reset the passenger count (trip start/end) — code protected.
+  if (req.method === "POST" && url.pathname === "/api/admin/count/reset") {
+    const b = await readBody(req);
+    const code = req.headers["x-admin-code"] || req.headers["x-driver-code"] || b.code;
+    if (code !== DRIVER_CODE) return sendJson(res, 401, { ok: false, error: "Code thappu." });
+    state.passengerCount = 0;
+    return sendJson(res, 200, { ok: true, passengerCount: 0 });
+  }
+
   if (req.method === "POST" && url.pathname === "/api/crowd") {
     const b = await readBody(req);
     if (!["empty", "medium", "full"].includes(b.level)) {
@@ -241,6 +325,16 @@ const server = http.createServer(async (req, res) => {
     }
     state.crowdVotes.push({ level: b.level, at: Date.now() });
     return sendJson(res, 200, { ok: true, crowd: crowdSummary() });
+  }
+
+  if (req.method === "GET" && (url.pathname === "/privacy" || url.pathname === "/privacy.html")) {
+    const file = path.join(__dirname, "public", "privacy.html");
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(500); return res.end("privacy.html missing"); }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(data);
+    });
+    return;
   }
 
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
