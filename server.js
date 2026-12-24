@@ -169,7 +169,9 @@ function trackingSummary(bus) {
   }
   const dist = stopDistances(bus);
   const ageSec = Math.round((Date.now() - ping.at) / 1000);
-  const status = ping.kind === "stopped" ? "stopped" : ageSec > 60 ? "stale" : "live";
+  // Driver app battery/data saver uploads every ~15s moving and ~45s
+  // stopped, so "live" allows up to 90s before showing signal weak.
+  const status = ping.kind === "stopped" ? "stopped" : ageSec > 90 ? "stale" : "live";
   const loc = locateOnRoute(bus, ping, dist);
   const speedKmh =
     ping.speedKmh != null && ping.speedKmh >= 10
