@@ -65,7 +65,7 @@ function makeBus(id, name, routeLabel, stops, driverCode) {
     routeLabel,
     stops: stops.map((s) => ({ ...s })),
     driverCode: driverCode || "", // private — never sent in public state
-    latestPing: null, // {lat,lng,speedKmh,kind:'live'|'stopped',at}
+    latestPing: null, // {lat,lng,speedKmh,heading,kind:'live'|'stopped',at}
     trail: [],
     crowdVotes: [], // {level:'empty'|'medium'|'full', at}
     passengerCount: 0,
@@ -334,10 +334,21 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { ok: false, error: "lat/lng required" });
     }
     const prev = bus.latestPing;
+    // Direction arrow-ku heading: driver phone kudutha adhu, illana
+    // previous point-la irundhu bus pona direction calculate pannum.
+    let heading = isFinite(Number(b.heading)) && b.heading != null
+      ? ((Number(b.heading) % 360) + 360) % 360 : null;
+    if (heading == null && prev && prev.lat != null && isFinite(lat) && isFinite(lng)) {
+      const dLat = lat - prev.lat, dLng = lng - prev.lng;
+      if (Math.hypot(dLat, dLng) > 0.0002) {
+        heading = Math.round((Math.atan2(dLng, dLat) * 180 / Math.PI + 360) % 360);
+      } else if (prev.heading != null) heading = prev.heading;
+    }
     const ping = {
       lat: isFinite(lat) ? lat : prev ? prev.lat : null,
       lng: isFinite(lng) ? lng : prev ? prev.lng : null,
       speedKmh: isFinite(Number(b.speedKmh)) && b.speedKmh != null ? Number(b.speedKmh) : null,
+      heading,
       kind,
       at: Date.now(),
     };

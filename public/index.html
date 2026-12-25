@@ -58,6 +58,27 @@
   .office-row .nm{flex:1;min-width:120px;font-weight:600}
   label{font-size:13px;color:#94a3b8}
   .bus-icon{font-size:30px;text-align:center;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+  .map-wrap{position:relative;margin-top:12px}
+  .map-wrap #map{margin-top:0}
+  .map-tools{position:absolute;top:10px;right:10px;z-index:600;display:flex;gap:6px}
+  .map-tools button,.map-follow{border:0;border-radius:999px;padding:9px 13px;font-weight:800;font-size:13px;background:rgba(15,23,42,.88);color:#e2e8f0;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+  .map-tools button.active{background:#facc15;color:#111827}
+  .map-follow{position:absolute;right:10px;bottom:26px;z-index:600}
+  .map-follow.active{background:#22c55e;color:#052e16}
+  .compass{position:absolute;left:10px;bottom:26px;z-index:600;width:46px;height:46px;border-radius:50%;background:rgba(15,23,42,.88);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:15px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+  .compass small{color:#ef4444;font-size:11px;line-height:1}
+  .leaflet-control-zoom{border:0!important;box-shadow:0 2px 8px rgba(0,0,0,.45)!important}
+  .leaflet-control-zoom a{background:rgba(15,23,42,.9)!important;color:#fff!important;border:0!important;width:38px!important;height:38px!important;line-height:38px!important;font-size:20px!important}
+  .leaflet-control-attribution{background:rgba(15,23,42,.72)!important;color:#cbd5e1!important;font-size:9px!important}
+  .leaflet-control-attribution a{color:#facc15!important}
+  .stop-label{background:rgba(15,23,42,.85)!important;border:1px solid rgba(250,204,21,.7)!important;color:#fff!important;font-weight:700;font-size:11px;border-radius:999px;padding:2px 7px;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+  .stop-label:before{display:none}
+  .bus-marker{position:relative;width:52px;height:52px}
+  .bus-marker .pulse{position:absolute;inset:6px;border-radius:50%;background:rgba(34,197,94,.35);animation:buspulse 1.6s ease-out infinite}
+  .bus-marker .core{position:absolute;inset:9px;border-radius:50%;background:#facc15;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:21px;box-shadow:0 3px 10px rgba(0,0,0,.55)}
+  .bus-marker .arrow{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}
+  .bus-marker .arrow i{display:block;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:16px solid #22c55e;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));transform:translate(-8px,-34px)}
+  @keyframes buspulse{0%{transform:scale(.65);opacity:.9}100%{transform:scale(1.45);opacity:0}}
 </style>
 </head>
 <body>
@@ -79,7 +100,16 @@
     <select id="studentBus"></select>
     <p class="muted" id="studentRoute"></p>
   </div>
-  <div id="map" style="margin-top:12px"></div>
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="map-tools">
+      <button id="satBtn" class="active" onclick="setMapMode('satellite')">🛰 Satellite</button>
+      <button id="normalBtn" onclick="setMapMode('normal')">🗺 Normal</button>
+    </div>
+    <div class="compass" title="North"><small>▲</small>N</div>
+    <button id="followBtn" class="map-follow" onclick="toggleFollow()">◎ Bus Follow</button>
+  </div>
+  <p class="muted" style="margin:6px 2px 0">Satellite map: veedu, road, fields ellaame real-a theriyum. Normal venum-na Normal tap pannunga.</p>
 
   <div class="card">
     <h2>Bus ippo enga irukku? <span id="badge" class="badge none">WAIT</span></h2>
@@ -223,10 +253,103 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const map = L.map('map').setView([12.05, 78.05], 10);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  {attribution:'© OpenStreetMap contributors'}).addTo(map);
-let busMarker = null, routeLine = null, stopMarkers = [], fitted = false;
+const map = L.map('map', {zoomControl:true}).setView([12.05, 78.05], 10);
+// Satellite (default, Apple Maps maari): Esri World Imagery real photo
+// tiles + CARTO labels overlay (road / oor names). Normal: OSM map.
+const satelliteLayer = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {maxZoom:19, attribution:'Satellite: Esri, Maxar, Earthstar Geographics'});
+const labelsLayer = L.tileLayer(
+  'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png',
+  {subdomains:'abcd', maxZoom:20, attribution:'Labels: © OpenStreetMap contributors © CARTO'});
+const normalLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  {maxZoom:19, attribution:'© OpenStreetMap contributors'});
+let mapMode = localStorage.getItem('bus_tracker_map_mode') || 'satellite';
+let followBus = false, lastBusLatLng = null;
+function setMapMode(mode){
+  mapMode = mode;
+  localStorage.setItem('bus_tracker_map_mode', mode);
+  [satelliteLayer, labelsLayer, normalLayer].forEach(l => { if (map.hasLayer(l)) map.removeLayer(l); });
+  if (mode === 'satellite'){ satelliteLayer.addTo(map); labelsLayer.addTo(map); }
+  else normalLayer.addTo(map);
+  document.getElementById('satBtn').classList.toggle('active', mode === 'satellite');
+  document.getElementById('normalBtn').classList.toggle('active', mode === 'normal');
+  // Route/markers labels-ku mela irukanum.
+  if (routeLine) routeLine.bringToFront();
+  stopMarkers.forEach(m => m.bringToFront && m.bringToFront());
+  if (busMarker) busMarker.setZIndexOffset(1000);
+}
+function toggleFollow(){
+  followBus = !followBus;
+  document.getElementById('followBtn').classList.toggle('active', followBus);
+  document.getElementById('followBtn').textContent = followBus ? '◎ Following Bus' : '◎ Bus Follow';
+  if (followBus && lastBusLatLng) map.flyTo(lastBusLatLng, Math.max(map.getZoom(), 15));
+}
+map.on('dragstart', () => { if (followBus) toggleFollow(); });
+let busMarker = null, routeLine = null, routeCasing = null, stopMarkers = [], fitted = false;
+let trailLine = null;
+// Smooth bus movement: GPS updates jump-jump-a varum, marker-a
+// requestAnimationFrame-la ease panni slide panna veikkum. Stale-na
+// extrapolate pannaadhu — kadaisi real point-la nikkum.
+let animFrom = null, animTo = null, animStart = 0, animDur = 4000, animRaf = null;
+let dispHeading = null, targetHeading = null, lastPingAt = null, animBusId = null;
+function easeInOut(x){ return x < .5 ? 2*x*x : 1 - Math.pow(-2*x + 2, 2) / 2; }
+function lerpAngle(a, b, x){
+  let d = ((b - a + 540) % 360) - 180;
+  return (a + d * x + 360) % 360;
+}
+function busIconHtml(heading){
+  return '<div class="bus-marker"><div class="pulse"></div>' +
+    (heading == null ? '' : '<div class="arrow" style="transform:rotate(' + Math.round(heading) + 'deg)"><i></i></div>') +
+    '<div class="core">🚌</div></div>';
+}
+function setBusIcon(heading){
+  if (!busMarker) return;
+  busMarker.setIcon(L.divIcon({className:'', html:busIconHtml(heading), iconSize:[52,52], iconAnchor:[26,26]}));
+}
+function animateBus(now){
+  if (!busMarker || !animFrom || !animTo) { animRaf = null; return; }
+  const x = Math.min(1, (now - animStart) / animDur);
+  const e = easeInOut(x);
+  const lat = animFrom[0] + (animTo[0] - animFrom[0]) * e;
+  const lng = animFrom[1] + (animTo[1] - animFrom[1]) * e;
+  busMarker.setLatLng([lat, lng]);
+  lastBusLatLng = [lat, lng];
+  if (targetHeading != null){
+    dispHeading = dispHeading == null ? targetHeading : lerpAngle(dispHeading, targetHeading, Math.min(1, e + .08));
+    if (Math.abs(((targetHeading - dispHeading + 540) % 360) - 180) > 2) setBusIcon(dispHeading);
+    else if (x >= 1) { dispHeading = targetHeading; setBusIcon(dispHeading); }
+  }
+  if (followBus) map.panTo([lat, lng], {animate:false});
+  if (x < 1) animRaf = requestAnimationFrame(animateBus);
+  else { animFrom = animTo; animRaf = null; }
+}
+function moveBusSmoothly(busId, lat, lng, heading, pingAt, status){
+  const target = [lat, lng];
+  targetHeading = heading;
+  const isNewPing = pingAt !== lastPingAt || busId !== animBusId;
+  if (!busMarker){
+    busMarker = L.marker(target, {zIndexOffset:1000, icon:L.divIcon({
+      className:'', html:busIconHtml(heading), iconSize:[52,52], iconAnchor:[26,26]})}).addTo(map);
+    animFrom = target; animTo = target; dispHeading = heading;
+  } else if (isNewPing && status === 'live'){
+    // Ippo screen-la irukka point-la irundhu pudhu GPS point-ku slide.
+    const cur = busMarker.getLatLng();
+    animFrom = [cur.lat, cur.lng]; animTo = target;
+    const dist = map.distance(animFrom, target);
+    // Pakkathula-na slow slide, dhooram-na konjam fast; max 6 sec.
+    animDur = dist < 30 ? 2500 : dist < 200 ? 4500 : 6000;
+    animStart = performance.now();
+    if (!animRaf) animRaf = requestAnimationFrame(animateBus);
+  } else if (status !== 'live'){
+    // Stale/stopped: fake-a move pannaadhu, real kadaisi point dhaan.
+    if (animRaf) cancelAnimationFrame(animRaf);
+    animRaf = null; animFrom = target; animTo = target;
+    busMarker.setLatLng(target); dispHeading = heading; setBusIcon(heading);
+  }
+  lastPingAt = pingAt; animBusId = busId; lastBusLatLng = target;
+}
+setMapMode(mapMode);
 let watchId = null, lastState = null, adminUnlocked = false;
 
 const TAB_HASH = {paaru:'bus', driver:'driver', office:'office', epdi:'epdi'};
@@ -283,10 +406,11 @@ function startShare(){
   }
   status.textContent = 'GPS theditu irukku… location permission Allow kudunga.';
   watchId = navigator.geolocation.watchPosition(async pos => {
-    const {latitude:lat, longitude:lng, speed} = pos.coords;
+    const {latitude:lat, longitude:lng, speed, heading} = pos.coords;
     const r = await post('/api/ping',
       {busId: driverBusId(), lat, lng, kind:'live',
-       speedKmh: speed == null ? null : Math.round(speed * 3.6)},
+       speedKmh: speed == null ? null : Math.round(speed * 3.6),
+       heading: heading == null || isNaN(heading) ? null : Math.round(heading)},
       {'x-driver-code': driverCode()});
     if (r.status === 401 || r.status === 503){
       status.textContent = '❌ ' + (r.data.error || 'Driver code thappu.');
@@ -573,15 +697,18 @@ function render(s){
   if (!routeLine || signature !== render._sig){
     render._sig = signature;
     if (routeLine) map.removeLayer(routeLine);
+    if (routeCasing) map.removeLayer(routeCasing);
     stopMarkers.forEach(m => map.removeLayer(m));
     stopMarkers = [];
     if (latlngs.length > 1){
-      routeLine = L.polyline(latlngs, {color:'#facc15', weight:5, opacity:.85}).addTo(map);
+      routeCasing = L.polyline(latlngs, {color:'#ffffff', weight:9, opacity:.9}).addTo(map);
+      routeLine = L.polyline(latlngs, {color:'#facc15', weight:5, opacity:.95}).addTo(map);
       stopMarkers = t.stops.map(x => L.circleMarker([x.lat, x.lng],
-        {radius:7, color:'#0f172a', weight:2, fillColor:'#94a3b8', fillOpacity:1})
-        .addTo(map).bindPopup(esc(x.name)));
+        {radius:8, color:'#ffffff', weight:3, fillColor:'#94a3b8', fillOpacity:1})
+        .addTo(map).bindPopup(esc(x.name))
+        .bindTooltip(esc(x.name), {permanent:true, direction:'top', offset:[0,-10], className:'stop-label'}));
       if (!fitted){ map.fitBounds(routeLine.getBounds().pad(0.08)); fitted = true; }
-    } else routeLine = null;
+    } else { routeLine = null; routeCasing = null; }
     const sel = document.getElementById('myStop');
     const prevName = localStorage.getItem('bus_tracker_my_stop_' + bus.id);
     sel.innerHTML = t.stops.map(x =>
@@ -596,15 +723,26 @@ function render(s){
   t.stops.forEach((x, i) => { if (stopMarkers[i]) stopMarkers[i].setStyle({
     fillColor: x.status === 'passed' ? '#22c55e' : x.status === 'current' ? '#facc15' : '#94a3b8'}); });
 
+  // Bus pinnaadi trail line (kadaisi 50 GPS points).
+  const trailPts = (bus.trail || []).filter(x => x.lat != null).map(x => [x.lat, x.lng]);
+  if (trailLine) map.removeLayer(trailLine);
+  trailLine = trailPts.length > 1
+    ? L.polyline(trailPts, {color:'#22c55e', weight:4, opacity:.85, dashArray:'1 7', lineCap:'round'}).addTo(map)
+    : null;
+  if (routeLine) routeLine.bringToFront();
+  if (trailLine) trailLine.bringToFront();
+
   if (p && p.lat != null){
-    if (!busMarker){
-      busMarker = L.marker([p.lat, p.lng], {icon: L.divIcon({
-        className:'', html:'<div class="bus-icon">🚌</div>', iconSize:[36,36], iconAnchor:[18,18]})})
-        .addTo(map);
-    } else busMarker.setLatLng([p.lat, p.lng]);
-    busMarker.bindPopup(esc(bus.name) + ' — College Bus');
+    const heading = (p.heading != null && isFinite(p.heading)) ? p.heading : null;
+    moveBusSmoothly(bus.id, p.lat, p.lng, heading, p.at, t.status);
+    busMarker.bindPopup(esc(bus.name) + ' — College Bus' +
+      (t.status === 'stale' ? '<br>⚠️ Signal weak — kadaisi real location' : '') +
+      (t.nextStop ? '<br>Adutha stop: ' + esc(t.nextStop) : ''));
+    if (followBus && t.status === 'live' && !animRaf) map.panTo([p.lat, p.lng], {animate:true, duration:.8});
   } else if (busMarker){
-    map.removeLayer(busMarker); busMarker = null;
+    if (animRaf) cancelAnimationFrame(animRaf);
+    animRaf = null;
+    map.removeLayer(busMarker); busMarker = null; lastBusLatLng = null; lastPingAt = null;
   }
 
   // My-stop ETA.
