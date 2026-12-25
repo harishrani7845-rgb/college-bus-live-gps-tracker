@@ -36,17 +36,17 @@ optionally copying Bus 131's stops, then adjust stops per bus.
 
 ## How it works
 
-1. **Students** open **Bus Paaru**, select their bus, and see it live on the
-   map with route line, current position ("Bus ippo enga irukku"), next
+1. **Students** open **Track Bus**, select their bus, and see it live on the
+   map with route line, current position ("Where is the bus now?"), next
    stop, speed, last-updated time (live / signal weak / stopped), and
-   **"En stop-ku eppo varum?"** ETA for their stop. ETA uses live speed
+   **"When will it reach my stop?"** ETA for their stop. ETA uses live speed
    when moving (typical route speed otherwise) and is labelled approximate.
 2. **Driver only:** the driver selects their bus in the **Driver Only**
    tab, enters that bus's driver code, taps **Start GPS** and allows
    location. The server rejects GPS updates with a wrong code, another
    bus's code, or the admin code. No GPS device to buy — driver phone GPS.
 3. **Seat crowd without a conductor:** students vote Empty / Medium / Full
-   per bus, and tap "Naan eriten / Erangiten" for a live passenger count
+   per bus, and tap "I Boarded / I Got Down" for a live passenger count
    (one phone = one count). Only the admin can reset the count to 0.
 4. **Admin (Harish only):** Admin tab → admin code → Unlock. Then: total
    bus count, add a new bus (name/number, route, its driver code, optional
@@ -56,7 +56,7 @@ optionally copying Bus 131's stops, then adjust stops per bus.
    immediately for all students.
 5. Driver taps **Stop** at trip end; students see "Sharing stopped" with
    the last known location — stale data is never shown as live.
-6. Tab deep-links: `#bus`, `#driver`, `#office`, `#epdi`. Privacy policy at
+6. Tab deep-links: `#bus`, `#driver`, `#admin`, `#how` (old `#office` and `#epdi` links still work). Privacy policy at
    `/privacy`. iPhone Home Screen / PWA support with the Kavery icon.
 
 > **Persistence note:** buses, stops and counts are kept in server memory.
@@ -115,15 +115,15 @@ on Render (Build: `npm install`, Start: `npm start`, auto-deploy on commit):
 https://college-bus-live-gps-tracker.onrender.com/
 
 Share that same link with drivers and students. Driver: Driver Only tab →
-select bus → code → Start GPS → Allow. Students: Bus Paaru → select bus.
+select bus → code → Start GPS → Allow. Students: Track Bus → select bus.
 
 ## Tech
 
 - Node.js (built-in `http`, zero npm dependencies)
-- Leaflet + OpenStreetMap for the live map, route line and stop markers
+- Leaflet with Esri satellite imagery, road and place-name labels, and OpenStreetMap for the normal map
 - Browser Geolocation API for driver phone GPS
 - Route projection + haversine distance for nearest stop and ETA
-- Tanglish UI labels (Bus Paaru / Driver Only / Admin / Epdi Work Aagum)
+- Clear English UI labels (Track Bus / Driver Only / Admin / How It Works)
 
 ## Future work
 

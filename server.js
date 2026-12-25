@@ -163,7 +163,7 @@ function trackingSummary(bus) {
   if (!ping || ping.lat == null || stops.length < 2) {
     return {
       status: "none",
-      message: "Driver innum GPS start pannala",
+      message: "The driver has not started GPS yet",
       stops: stops.map((s, i) => ({ ...s, seq: i, status: "upcoming", distanceKm: null, etaMin: null })),
     };
   }
@@ -288,13 +288,13 @@ function requireAdmin(req, res, body) {
   if (!ADMIN_CODE) {
     sendJson(res, 503, {
       ok: false,
-      error: "Admin code innum set pannala. Harish mattum Render-la ADMIN_CODE set pannanum.",
+      error: "The admin code has not been set yet. Only Harish can set ADMIN_CODE in Render.",
     });
     return false;
   }
   const given = req.headers["x-admin-code"] || (body && body.adminCode);
   if (!codeMatches(given, ADMIN_CODE)) {
-    sendJson(res, 401, { ok: false, error: "Admin code thappu. Harish mattum dhaan admin." });
+    sendJson(res, 401, { ok: false, error: "Incorrect admin code. Only Harish is the admin." });
     return false;
   }
   return true;
@@ -317,16 +317,16 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && p === "/api/ping") {
     const b = await readBody(req);
     const bus = b.busId ? findBus(String(b.busId)) : buses[0];
-    if (!bus) return sendJson(res, 404, { ok: false, error: "Bus illa." });
+    if (!bus) return sendJson(res, 404, { ok: false, error: "Bus not found." });
     if (!bus.driverCode) {
       return sendJson(res, 503, {
         ok: false,
-        error: "Indha bus-ku driver code innum set pannala. Harish Render-la DRIVER_CODE set pannanum.",
+        error: "The driver code for this bus has not been set yet. Harish must set DRIVER_CODE in Render.",
       });
     }
     const code = req.headers["x-driver-code"] || b.driverCode;
     if (!codeMatches(code, bus.driverCode)) {
-      return sendJson(res, 401, { ok: false, error: "Driver code thappu. Driver mattum dhaan GPS start panna mudiyum." });
+      return sendJson(res, 401, { ok: false, error: "Incorrect driver code. Only the driver can start GPS." });
     }
     const kind = b.kind === "stopped" ? "stopped" : "live";
     const lat = Number(b.lat), lng = Number(b.lng);
@@ -334,8 +334,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { ok: false, error: "lat/lng required" });
     }
     const prev = bus.latestPing;
-    // Direction arrow-ku heading: driver phone kudutha adhu, illana
-    // previous point-la irundhu bus pona direction calculate pannum.
+    // Heading for the direction arrow: use the driver phone heading if provided;
+    // otherwise calculate the direction from the previous point.
     let heading = isFinite(Number(b.heading)) && b.heading != null
       ? ((Number(b.heading) % 360) + 360) % 360 : null;
     if (heading == null && prev && prev.lat != null && isFinite(lat) && isFinite(lng)) {
@@ -361,7 +361,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && p === "/api/board") {
     const b = await readBody(req);
     const bus = b.busId ? findBus(String(b.busId)) : buses[0];
-    if (!bus) return sendJson(res, 404, { ok: false, error: "Bus illa." });
+    if (!bus) return sendJson(res, 404, { ok: false, error: "Bus not found." });
     if (b.action === "board") bus.passengerCount += 1;
     else if (b.action === "alight") bus.passengerCount = Math.max(0, bus.passengerCount - 1);
     else return sendJson(res, 400, { ok: false, error: "action must be board|alight" });
@@ -371,7 +371,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && p === "/api/crowd") {
     const b = await readBody(req);
     const bus = b.busId ? findBus(String(b.busId)) : buses[0];
-    if (!bus) return sendJson(res, 404, { ok: false, error: "Bus illa." });
+    if (!bus) return sendJson(res, 404, { ok: false, error: "Bus not found." });
     if (!["empty", "medium", "full"].includes(b.level)) {
       return sendJson(res, 400, { ok: false, error: "level must be empty|medium|full" });
     }
@@ -394,10 +394,10 @@ const server = http.createServer(async (req, res) => {
       const routeLabel = String(b.routeLabel || "").trim();
       const driverCode = String(b.driverCode || "").trim();
       if (!name || name.length > 60) {
-        return sendJson(res, 400, { ok: false, error: "Bus name/number venum." });
+        return sendJson(res, 400, { ok: false, error: "Please enter the bus name or number." });
       }
       if (driverCode.length < 4) {
-        return sendJson(res, 400, { ok: false, error: "Pudhu bus driver code minimum 4 characters venum." });
+        return sendJson(res, 400, { ok: false, error: "The new bus driver code must be at least 4 characters." });
       }
       let stops = [];
       const copyFrom = b.copyStopsFromBusId ? findBus(String(b.copyStopsFromBusId)) : null;
@@ -407,7 +407,7 @@ const server = http.createServer(async (req, res) => {
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "bus";
       let id = slug.startsWith("bus") ? slug : "bus-" + slug;
       if (findBus(id)) id = id + "-" + busSeq;
-      const bus = makeBus(id, name, routeLabel || "Route innum set pannala", stops, driverCode);
+      const bus = makeBus(id, name, routeLabel || "Route not set yet", stops, driverCode);
       buses.push(bus);
       return sendJson(res, 200, { ok: true, busCount: buses.length, bus: publicBus(bus) });
     }
@@ -415,23 +415,23 @@ const server = http.createServer(async (req, res) => {
     const busMatch = p.match(/^\/api\/admin\/buses\/([^/]+)$/);
     if (busMatch && ["PUT", "PATCH", "DELETE"].includes(req.method)) {
       const bus = findBus(decodeURIComponent(busMatch[1]));
-      if (!bus) return sendJson(res, 404, { ok: false, error: "Bus illa." });
+      if (!bus) return sendJson(res, 404, { ok: false, error: "Bus not found." });
       if (req.method === "DELETE") {
         if (buses.length <= 1) {
-          return sendJson(res, 400, { ok: false, error: "Orey oru bus dhaan irukku, adha delete panna mudiyaadhu." });
+          return sendJson(res, 400, { ok: false, error: "There is only one bus, so it cannot be deleted." });
         }
         buses.splice(buses.indexOf(bus), 1);
         return sendJson(res, 200, { ok: true, busCount: buses.length });
       }
       if (b.name != null) {
         const name = String(b.name).trim();
-        if (!name || name.length > 60) return sendJson(res, 400, { ok: false, error: "Bus name correct-a venum." });
+        if (!name || name.length > 60) return sendJson(res, 400, { ok: false, error: "Please enter a valid bus name." });
         bus.name = name;
       }
       if (b.routeLabel != null) bus.routeLabel = String(b.routeLabel).trim();
       if (b.driverCode != null && String(b.driverCode).trim() !== "") {
         const dc = String(b.driverCode).trim();
-        if (dc.length < 4) return sendJson(res, 400, { ok: false, error: "Driver code minimum 4 characters venum." });
+        if (dc.length < 4) return sendJson(res, 400, { ok: false, error: "The driver code must be at least 4 characters." });
         bus.driverCode = dc;
       }
       return sendJson(res, 200, { ok: true, busCount: buses.length, bus: publicBus(bus) });
@@ -440,7 +440,7 @@ const server = http.createServer(async (req, res) => {
     const resetMatch = p.match(/^\/api\/admin\/buses\/([^/]+)\/count\/reset$/);
     if (resetMatch && req.method === "POST") {
       const bus = findBus(decodeURIComponent(resetMatch[1]));
-      if (!bus) return sendJson(res, 404, { ok: false, error: "Bus illa." });
+      if (!bus) return sendJson(res, 404, { ok: false, error: "Bus not found." });
       bus.passengerCount = 0;
       return sendJson(res, 200, { ok: true, busId: bus.id, passengerCount: 0 });
     }
@@ -449,11 +449,11 @@ const server = http.createServer(async (req, res) => {
     const stopsMatch = p.match(/^\/api\/admin\/buses\/([^/]+)\/stops$/);
     if (stopsMatch && req.method === "POST") {
       const bus = findBus(decodeURIComponent(stopsMatch[1]));
-      if (!bus) return sendJson(res, 404, { ok: false, error: "Bus illa." });
+      if (!bus) return sendJson(res, 404, { ok: false, error: "Bus not found." });
       const name = String(b.name || "").trim();
       const lat = Number(b.lat), lng = Number(b.lng);
       if (!validStop(name, lat, lng)) {
-        return sendJson(res, 400, { ok: false, error: "Stop name + correct lat/lng venum." });
+        return sendJson(res, 400, { ok: false, error: "Please enter a valid stop name and latitude/longitude." });
       }
       let after = Number.isInteger(b.afterIndex) ? b.afterIndex : bus.stops.length - 1;
       after = Math.max(-1, Math.min(after, bus.stops.length - 1));
@@ -464,23 +464,23 @@ const server = http.createServer(async (req, res) => {
     const stopMatch = p.match(/^\/api\/admin\/buses\/([^/]+)\/stops\/(\d+)(\/move)?$/);
     if (stopMatch && ["PUT", "PATCH", "DELETE", "POST"].includes(req.method)) {
       const bus = findBus(decodeURIComponent(stopMatch[1]));
-      if (!bus) return sendJson(res, 404, { ok: false, error: "Bus illa." });
+      if (!bus) return sendJson(res, 404, { ok: false, error: "Bus not found." });
       const i = Number(stopMatch[2]);
-      if (i < 0 || i >= bus.stops.length) return sendJson(res, 404, { ok: false, error: "Stop illa." });
+      if (i < 0 || i >= bus.stops.length) return sendJson(res, 404, { ok: false, error: "Stop not found." });
       if (stopMatch[3] === "/move" && req.method === "POST") {
         const dir = b.direction === -1 ? -1 : 1;
         const j = i + dir;
-        if (j < 0 || j >= bus.stops.length) return sendJson(res, 400, { ok: false, error: "Move panna mudiyaadhu." });
+        if (j < 0 || j >= bus.stops.length) return sendJson(res, 400, { ok: false, error: "This stop cannot be moved further." });
         [bus.stops[i], bus.stops[j]] = [bus.stops[j], bus.stops[i]];
       } else if (req.method === "DELETE") {
-        if (bus.stops.length <= 2) return sendJson(res, 400, { ok: false, error: "Kuraindhadhu 2 stops venum." });
+        if (bus.stops.length <= 2) return sendJson(res, 400, { ok: false, error: "At least 2 stops are required." });
         bus.stops.splice(i, 1);
       } else if (req.method === "PUT" || req.method === "PATCH") {
         const name = String(b.name != null ? b.name : bus.stops[i].name).trim();
         const lat = b.lat != null ? Number(b.lat) : bus.stops[i].lat;
         const lng = b.lng != null ? Number(b.lng) : bus.stops[i].lng;
         if (!validStop(name, lat, lng)) {
-          return sendJson(res, 400, { ok: false, error: "Stop name + correct lat/lng venum." });
+          return sendJson(res, 400, { ok: false, error: "Please enter a valid stop name and latitude/longitude." });
         }
         bus.stops[i] = { name, lat, lng };
       } else {
@@ -498,7 +498,7 @@ const server = http.createServer(async (req, res) => {
       const name = String(b.name || "").trim();
       const lat = Number(b.lat), lng = Number(b.lng);
       if (!validStop(name, lat, lng)) {
-        return sendJson(res, 400, { ok: false, error: "Stop name + correct lat/lng venum." });
+        return sendJson(res, 400, { ok: false, error: "Please enter a valid stop name and latitude/longitude." });
       }
       let after = Number.isInteger(b.afterIndex) ? b.afterIndex : buses[0].stops.length - 1;
       after = Math.max(-1, Math.min(after, buses[0].stops.length - 1));
@@ -506,7 +506,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, stops: buses[0].stops });
     }
 
-    return sendJson(res, 404, { ok: false, error: "Admin API illa." });
+    return sendJson(res, 404, { ok: false, error: "Admin API not found." });
   }
 
   if (req.method === "GET" && (p === "/privacy" || p === "/privacy.html")) {

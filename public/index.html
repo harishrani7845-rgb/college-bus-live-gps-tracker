@@ -87,16 +87,16 @@
   <p>The Kavery Engineering College, M. Kalipatti, Mecheri · <span id="busCountLabel">1 bus</span></p>
 </header>
 <nav>
-  <button data-tab="paaru" class="active">🚌 Bus Paaru</button>
+  <button data-tab="track" class="active">🚌 Track Bus</button>
   <button data-tab="driver">🔐 Driver Only</button>
-  <button data-tab="office">🔑 Admin</button>
-  <button data-tab="epdi">Epdi Work Aagum</button>
+  <button data-tab="admin">🔑 Admin</button>
+  <button data-tab="how">How It Works</button>
 </nav>
 
 <!-- Student view: live bus location, next stop, ETA to my stop -->
-<section id="paaru" class="active">
+<section id="track" class="active">
   <div class="card" style="margin-top:0">
-    <h2>Endha bus paakanum?</h2>
+    <h2>Which bus do you want to track?</h2>
     <select id="studentBus"></select>
     <p class="muted" id="studentRoute"></p>
   </div>
@@ -109,44 +109,44 @@
     <div class="compass" title="North"><small>▲</small>N</div>
     <button id="followBtn" class="map-follow" onclick="toggleFollow()">◎ Bus Follow</button>
   </div>
-  <p class="muted" style="margin:6px 2px 0">Satellite map: veedu, road, fields ellaame real-a theriyum. Normal venum-na Normal tap pannunga.</p>
+  <p class="muted" style="margin:6px 2px 0">Satellite map: houses, roads and fields are shown as real photos. Tap Normal if you prefer the regular map.</p>
 
   <div class="card">
-    <h2>Bus ippo enga irukku? <span id="badge" class="badge none">WAIT</span></h2>
-    <div id="where" class="big">Driver innum GPS start pannala</div>
-    <p id="updated" class="muted">Driver GPS start panna udane live location inga theriyum.</p>
+    <h2>Where is the bus now? <span id="badge" class="badge none">WAIT</span></h2>
+    <div id="where" class="big">The driver has not started GPS yet</div>
+    <p id="updated" class="muted">The live location will appear here as soon as the driver starts GPS.</p>
     <div class="row">
-      <div class="stat"><div class="v" id="nextStop">—</div><div class="k">Adutha stop</div></div>
-      <div class="stat"><div class="v" id="nextEta">—</div><div class="k">Adutha stop-ku time (approx)</div></div>
+      <div class="stat"><div class="v" id="nextStop">—</div><div class="k">Next stop</div></div>
+      <div class="stat"><div class="v" id="nextEta">—</div><div class="k">Time to next stop (approx.)</div></div>
       <div class="stat"><div class="v" id="speed">—</div><div class="k">Bus speed</div></div>
     </div>
   </div>
 
   <div class="card">
-    <h2>En stop-ku eppo varum?</h2>
+    <h2>When will it reach my stop?</h2>
     <select id="myStop"></select>
-    <p id="myEta" class="big" style="margin-top:10px">Stop select pannunga</p>
-    <label style="display:block;margin-top:8px"><input type="checkbox" id="nearAlert"> En stop pakkathula bus vandha alert pannu (sound + vibration, page open-la irundha mattum)</label>
-    <p class="muted">ETA approx dhaan — traffic, stop-la nikura time poruthu konjam maarum.</p>
+    <p id="myEta" class="big" style="margin-top:10px">Select your stop</p>
+    <label style="display:block;margin-top:8px"><input type="checkbox" id="nearAlert"> Alert me when the bus is near my stop (sound + vibration, only while this page is open)</label>
+    <p class="muted">The ETA is approximate. It may change slightly depending on traffic and waiting time at stops.</p>
   </div>
 
   <div class="card">
-    <h2>Route — ella stops-um</h2>
+    <h2>Route — All Stops</h2>
     <div id="routeList"></div>
   </div>
 
   <div class="card">
     <h2>Seat crowd</h2>
-    <p>Ippo crowd: <b id="crowd">—</b></p>
-    <p class="muted">Bus-la irundha vote pannunga (conductor illa):</p>
+    <p>Current crowd: <b id="crowd">—</b></p>
+    <p class="muted">If you are on the bus, please vote (there is no conductor):</p>
     <button class="btn vote" onclick="vote('empty')">Empty</button>
     <button class="btn vote" onclick="vote('medium')">Medium</button>
     <button class="btn vote" onclick="vote('full')">Full</button>
     <hr style="border-color:#334155;margin:14px 0">
-    <h2>Bus-la ippo evlo peru?</h2>
-    <p class="big" id="passengerCount">0 peru</p>
-    <p class="muted">Bus-la erina "Naan eriten", erangina "Erangiten" tap pannunga. Oru phone oru count dhaan.</p>
-    <button class="btn vote" id="boardBtn" onclick="toggleBoard()">🙋 Naan eriten (+1)</button>
+    <h2>How many people are on the bus now?</h2>
+    <p class="big" id="passengerCount">0 people</p>
+    <p class="muted">Tap "I Boarded" when you get on and "I Got Down" when you get off. One phone counts as one person.</p>
+    <button class="btn vote" id="boardBtn" onclick="toggleBoard()">🙋 I Boarded (+1)</button>
   </div>
 </section>
 
@@ -154,9 +154,9 @@
 <section id="driver">
   <div class="card">
     <h2>🔐 Driver Only — GPS Share</h2>
-    <p>Indha page <b>bus driver-ku mattum dhaan</b>. Students GPS start panna mudiyaadhu.
-       Unga bus-a select panni, andha bus driver code enter panna dhaan Start button work aagum.</p>
-    <label>Unga bus</label>
+    <p>This page is <b>only for the bus driver</b>. Students cannot start GPS.
+       Select your bus and enter that bus's driver code. The Start button will work only after the code is entered.</p>
+    <label>Your bus</label>
     <select id="driverBus" style="margin-bottom:10px"></select>
     <label>Driver code</label>
     <input type="password" id="driverCode" placeholder="Driver code" autocomplete="off"
@@ -165,30 +165,30 @@
       <button class="btn start" id="startBtn" disabled onclick="startShare()">▶ Start GPS</button>
       <button class="btn stop" onclick="stopShare()">■ Stop</button>
     </div>
-    <p id="shareStatus" class="muted">Driver code → Start → location Allow. Page open-la vechirunga, trip mudinja Stop pannunga.</p>
-    <p class="muted">📱 <b>Android app use panna background GPS work aagum:</b> app-la Driver tab → Start GPS → Allow kuduthutta, app-la irundhu veliya ponaalum, vera app use pannalum, screen OFF pannalum location continue aagum. Notification-la Stop irukku. Browser-la indha page open-la dhaan vechukanum.</p>
+    <p id="shareStatus" class="muted">Driver code → Start → Allow location. Keep this page open, and tap Stop when the trip ends.</p>
+    <p class="muted">📱 <b>Background GPS works in the Android app:</b> open the Driver tab in the app → Start GPS → Allow. After that, location sharing continues even if you leave the app, use other apps, or turn the screen OFF. The notification has a Stop button. In a browser, you must keep this page open.</p>
   </div>
 </section>
 
 
 <!-- Admin only (Harish): buses + stops management, admin code required -->
-<section id="office">
+<section id="admin">
   <div class="card">
-    <h2>🔑 Admin — Harish Mattum</h2>
-    <p>Indha page <b>Harish-ku mattum dhaan</b>. Pudhu bus add pandradhu, bus count,
-       stops add / edit / delete / order change, passenger count reset — ellaame
-       <b>admin code</b> enter panna dhaan mudiyum. Driver code inga work aagaadhu.
-       Students edhuvum add panna mudiyaadhu.</p>
-    <input type="password" id="officeCode" placeholder="Admin code (Harish mattum)" autocomplete="off"
+    <h2>🔑 Admin — Harish Only</h2>
+    <p>This page is <b>only for Harish</b>. Adding a new bus, viewing the bus count,
+       adding / editing / deleting / reordering stops, and resetting the passenger count
+       are possible only after entering the <b>admin code</b>. The driver code will not work here.
+       Students cannot add anything.</p>
+    <input type="password" id="officeCode" placeholder="Admin code (Harish only)" autocomplete="off"
            oninput="lockAdmin()">
     <div style="margin-top:10px">
-      <button class="btn start" onclick="verifyAdmin()">🔓 Admin Unlock Pannu</button>
+      <button class="btn start" onclick="verifyAdmin()">🔓 Unlock Admin</button>
     </div>
-    <p id="officeStatus" class="muted">Admin code enter panni Unlock tap pannunga.</p>
-    <p class="muted" id="adminSetupNote" style="display:none">⚠️ Admin code innum server-la set pannala.
-       Harish Render-la <b>ADMIN_CODE</b> set panna dhaan admin unlock aagum. Adhu varaikkum yaarum edhuvum add panna mudiyaadhu.</p>
-    <p class="muted">Note: buses/stops server memory-la dhaan irukku. Free server restart / romba neram sleep aana,
-       add panna bus/stops reset aagidum. Permanent database future work.</p>
+    <p id="officeStatus" class="muted">Enter the admin code and tap Unlock.</p>
+    <p class="muted" id="adminSetupNote" style="display:none">⚠️ The admin code has not been set on the server yet.
+       Admin will unlock only after Harish sets <b>ADMIN_CODE</b> in Render. Until then, nobody can add anything.</p>
+    <p class="muted">Note: buses and stops are stored in server memory. If the free server restarts or sleeps for a long time,
+       added buses and stops will reset. A permanent database is future work.</p>
   </div>
 
   <div id="adminControls" style="display:none">
@@ -197,56 +197,56 @@
     <div id="adminBusList"></div>
   </div>
   <div class="card">
-    <h2>➕ Pudhu bus add pannunga</h2>
+    <h2>➕ Add a New Bus</h2>
     <label>Bus name / number</label>
     <input type="text" id="newBusName" placeholder="Example: Bus 132">
     <label>Route</label>
     <input type="text" id="newBusRoute" placeholder="Example: Dharmapuri → The Kavery Engineering College">
-    <label>Pudhu bus driver code (andha driver-ku mattum sollunga)</label>
+    <label>New bus driver code (share it only with that driver)</label>
     <input type="password" id="newBusDriverCode" placeholder="Driver code" autocomplete="off">
     <label style="display:block;margin-top:8px"><input type="checkbox" id="copyStops" checked>
-      Bus 131 stops-a copy pannu (apram venum-na stops maathikalam)</label>
+      Copy the Bus 131 stops (you can change the stops later if needed)</label>
     <div style="margin-top:10px">
-      <button class="btn start" onclick="addBus()">➕ Bus Add Pannu</button>
+      <button class="btn start" onclick="addBus()">➕ Add Bus</button>
     </div>
   </div>
   <div class="card">
-    <h2>📍 Stops manage pannunga</h2>
-    <label>Endha bus oda stops?</label>
+    <h2>📍 Manage Stops</h2>
+    <label>Stops for which bus?</label>
     <select id="adminBus"></select>
     <div id="officeStops" style="margin-top:10px"></div>
     <hr style="border-color:#334155;margin:14px 0">
-    <h2>Pudhu stop add pannunga</h2>
+    <h2>Add a New Stop</h2>
     <label>Stop name</label>
     <input type="text" id="newStopName" placeholder="Example: Nallampalli">
-    <label>Endha stop-ku apram varanum?</label>
+    <label>After which stop should it come?</label>
     <select id="afterStop"></select>
     <label>Latitude</label>
     <input type="number" step="any" id="newStopLat" placeholder="12.0xxxxx">
     <label>Longitude</label>
     <input type="number" step="any" id="newStopLng" placeholder="78.0xxxxx">
     <div style="margin-top:10px">
-      <button class="btn vote" onclick="useMyLocation()">📍 Naan ippo irukka idam (GPS)</button>
-      <button class="btn start" onclick="addStop()">➕ Stop Add Pannu</button>
+      <button class="btn vote" onclick="useMyLocation()">📍 Use My Current Location (GPS)</button>
+      <button class="btn start" onclick="addStop()">➕ Add Stop</button>
     </div>
-    <p class="muted">Stop-la ninnutu "Naan ippo irukka idam" tap panna lat/lng automatic-a fill aagum.
-       Illa Google Maps-la stop-a long-press panni lat/lng copy panni podunga.</p>
+    <p class="muted">Stand at the stop and tap "Use My Current Location" to fill in the latitude and longitude automatically.
+       Or long-press the stop in Google Maps and copy the latitude and longitude here.</p>
   </div>
   </div>
 </section>
 
-<section id="epdi">
+<section id="how">
   <div class="card">
-    <h2>Epdi Work Aagum</h2>
+    <h2>How It Works</h2>
     <ol>
-      <li><b>Driver mattum</b> avar bus-a select panni driver code enter panni <b>Start GPS</b> tap pannuvaaru, location Allow kuduppaaru. GPS device vaanga thevai illa — driver phone GPS dhaan bus GPS.</li>
-      <li>Bus location server-ku continuous-a pogum.</li>
-      <li>Students <b>Bus Paaru</b>-la bus ippo enga irukku, adutha stop enna, <b>en stop-ku eppo varum</b> (approx ETA) ellaame live-a paapanga.</li>
-      <li>Seat crowd conductor illama students vote-la theriyum. Bus-la evlo peru irukaanga-nu "Naan eriten / Erangiten" count-layum theriyum.</li>
-      <li>Pudhu bus / pudhu stop add pandradhu <b>Harish (admin) mattum dhaan</b> — Admin tab-la admin code enter panna dhaan mudiyum. Driver GPS mattum share pannuvaaru, students paaka mattum dhaan mudiyum.</li>
-      <li>Driver Stop panna "Sharing stopped"-nu theriyum; pazhaya location-a poi live-nu kaattaadhu.</li>
+      <li><b>Only the driver</b> selects the bus, enters the driver code, taps <b>Start GPS</b>, and allows location access. There is no need to buy a GPS device — the driver's phone GPS works as the bus GPS.</li>
+      <li>The bus location is sent to the server continuously.</li>
+      <li>In <b>Track Bus</b>, students can see live where the bus is now, what the next stop is, and <b>when it will reach their stop</b> (approximate ETA).</li>
+      <li>Seat crowd is shown from student votes, without a conductor. The number of people on the bus is shown through the "I Boarded / I Got Down" count.</li>
+      <li>Only <b>Harish (admin)</b> can add a new bus or stop, after entering the admin code in the Admin tab. The driver can only share GPS, and students can only view.</li>
+      <li>When the driver taps Stop, students see "Sharing stopped". An old location is never shown as live.</li>
     </ol>
-    <p class="muted">Solo project — Harish, The Kavery Engineering College. Submit: 25/12/2026.</p>
+    <p class="muted">Solo project by Harish, The Kavery Engineering College. Submission date: 25/12/2026.</p>
     <p><a href="/privacy" style="color:#facc15">Privacy Policy</a></p>
   </div>
 </section>
@@ -254,14 +254,20 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const map = L.map('map', {zoomControl:true}).setView([12.05, 78.05], 10);
-// Satellite (default, Apple Maps maari): Esri World Imagery real photo
-// tiles + CARTO labels overlay (road / oor names). Normal: OSM map.
+// Satellite (default, like Apple Maps): Esri World Imagery real photo
+// tiles + Esri reference overlays (roads + place names). These are free
+// no-key tile services. (CARTO basemap labels now return an
+// "API KEY REQUIRED" watermark tile, so they are not used.)
+// Normal: OSM map.
 const satelliteLayer = L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   {maxZoom:19, attribution:'Satellite: Esri, Maxar, Earthstar Geographics'});
+const roadsLayer = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+  {maxZoom:19, attribution:'Roads: Esri'});
 const labelsLayer = L.tileLayer(
-  'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png',
-  {subdomains:'abcd', maxZoom:20, attribution:'Labels: © OpenStreetMap contributors © CARTO'});
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  {maxZoom:19, attribution:'Labels: Esri, HERE, Garmin, OpenStreetMap contributors'});
 const normalLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   {maxZoom:19, attribution:'© OpenStreetMap contributors'});
 let mapMode = localStorage.getItem('bus_tracker_map_mode') || 'satellite';
@@ -269,12 +275,12 @@ let followBus = false, lastBusLatLng = null;
 function setMapMode(mode){
   mapMode = mode;
   localStorage.setItem('bus_tracker_map_mode', mode);
-  [satelliteLayer, labelsLayer, normalLayer].forEach(l => { if (map.hasLayer(l)) map.removeLayer(l); });
-  if (mode === 'satellite'){ satelliteLayer.addTo(map); labelsLayer.addTo(map); }
+  [satelliteLayer, roadsLayer, labelsLayer, normalLayer].forEach(l => { if (map.hasLayer(l)) map.removeLayer(l); });
+  if (mode === 'satellite'){ satelliteLayer.addTo(map); roadsLayer.addTo(map); labelsLayer.addTo(map); }
   else normalLayer.addTo(map);
   document.getElementById('satBtn').classList.toggle('active', mode === 'satellite');
   document.getElementById('normalBtn').classList.toggle('active', mode === 'normal');
-  // Route/markers labels-ku mela irukanum.
+  // Keep the route and markers above the labels.
   if (routeLine) routeLine.bringToFront();
   stopMarkers.forEach(m => m.bringToFront && m.bringToFront());
   if (busMarker) busMarker.setZIndexOffset(1000);
@@ -288,9 +294,9 @@ function toggleFollow(){
 map.on('dragstart', () => { if (followBus) toggleFollow(); });
 let busMarker = null, routeLine = null, routeCasing = null, stopMarkers = [], fitted = false;
 let trailLine = null;
-// Smooth bus movement: GPS updates jump-jump-a varum, marker-a
-// requestAnimationFrame-la ease panni slide panna veikkum. Stale-na
-// extrapolate pannaadhu — kadaisi real point-la nikkum.
+// Smooth bus movement: GPS updates arrive in jumps, so the marker
+// slides smoothly with requestAnimationFrame. When data is stale,
+// it does not extrapolate — it stays at the last real point.
 let animFrom = null, animTo = null, animStart = 0, animDur = 4000, animRaf = null;
 let dispHeading = null, targetHeading = null, lastPingAt = null, animBusId = null;
 function easeInOut(x){ return x < .5 ? 2*x*x : 1 - Math.pow(-2*x + 2, 2) / 2; }
@@ -333,16 +339,16 @@ function moveBusSmoothly(busId, lat, lng, heading, pingAt, status){
       className:'', html:busIconHtml(heading), iconSize:[52,52], iconAnchor:[26,26]})}).addTo(map);
     animFrom = target; animTo = target; dispHeading = heading;
   } else if (isNewPing && status === 'live'){
-    // Ippo screen-la irukka point-la irundhu pudhu GPS point-ku slide.
+    // Slide from the current screen point to the new GPS point.
     const cur = busMarker.getLatLng();
     animFrom = [cur.lat, cur.lng]; animTo = target;
     const dist = map.distance(animFrom, target);
-    // Pakkathula-na slow slide, dhooram-na konjam fast; max 6 sec.
+    // Slide slowly when nearby and a little faster when far; maximum 6 seconds.
     animDur = dist < 30 ? 2500 : dist < 200 ? 4500 : 6000;
     animStart = performance.now();
     if (!animRaf) animRaf = requestAnimationFrame(animateBus);
   } else if (status !== 'live'){
-    // Stale/stopped: fake-a move pannaadhu, real kadaisi point dhaan.
+    // Stale/stopped: do not move falsely; keep the real last point.
     if (animRaf) cancelAnimationFrame(animRaf);
     animRaf = null; animFrom = target; animTo = target;
     busMarker.setLatLng(target); dispHeading = heading; setBusIcon(heading);
@@ -352,13 +358,13 @@ function moveBusSmoothly(busId, lat, lng, heading, pingAt, status){
 setMapMode(mapMode);
 let watchId = null, lastState = null, adminUnlocked = false;
 
-const TAB_HASH = {paaru:'bus', driver:'driver', office:'office', epdi:'epdi'};
+const TAB_HASH = {track:'bus', driver:'driver', admin:'admin', how:'how'};
 function showTab(tab){
   document.querySelectorAll('nav button').forEach(x =>
     x.classList.toggle('active', x.dataset.tab === tab));
   document.querySelectorAll('section').forEach(x =>
     x.classList.toggle('active', x.id === tab));
-  if (tab === 'paaru') setTimeout(() => map.invalidateSize(), 100);
+  if (tab === 'track') setTimeout(() => map.invalidateSize(), 100);
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   showTab(b.dataset.tab);
@@ -366,7 +372,8 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 });
 function tabFromHash(){
   const h = location.hash.replace('#', '');
-  const tab = Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h);
+  const aliases = {paaru:'track', office:'admin', epdi:'how'};
+  const tab = aliases[h] || Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h);
   if (tab) showTab(tab);
 }
 window.addEventListener('hashchange', tabFromHash);
@@ -401,10 +408,10 @@ function driverBusId(){ return document.getElementById('driverBus').value; }
 function startShare(){
   const status = document.getElementById('shareStatus');
   if (!navigator.geolocation){
-    status.textContent = 'Indha phone-la GPS location support illa.';
+    status.textContent = 'GPS location is not supported on this phone.';
     return;
   }
-  status.textContent = 'GPS theditu irukku… location permission Allow kudunga.';
+  status.textContent = 'Searching for GPS… please allow location permission.';
   watchId = navigator.geolocation.watchPosition(async pos => {
     const {latitude:lat, longitude:lng, speed, heading} = pos.coords;
     const r = await post('/api/ping',
@@ -413,15 +420,15 @@ function startShare(){
        heading: heading == null || isNaN(heading) ? null : Math.round(heading)},
       {'x-driver-code': driverCode()});
     if (r.status === 401 || r.status === 503){
-      status.textContent = '❌ ' + (r.data.error || 'Driver code thappu.');
+      status.textContent = '❌ ' + (r.data.error || 'Incorrect driver code.');
       navigator.geolocation.clearWatch(watchId); watchId = null;
       return;
     }
-    status.textContent = 'Live share aagudhu ✅ ' + new Date().toLocaleTimeString() +
-      ' — students ippo bus-a live-a paapanga.';
+    status.textContent = 'Live sharing is on ✅ ' + new Date().toLocaleTimeString() +
+      ' — students can now see the bus live.';
   }, err => {
-    status.textContent = 'Location kedaikala: ' + err.message +
-      ' — permission Allow kuduthu marubadiyum Start pannunga.';
+    status.textContent = 'Location not available: ' + err.message +
+      ' — please allow permission and tap Start again.';
   }, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
 }
 
@@ -431,8 +438,8 @@ async function stopShare(){
   const r = await post('/api/ping', {busId: driverBusId(), kind:'stopped'},
     {'x-driver-code': driverCode()});
   document.getElementById('shareStatus').textContent =
-    r.status === 200 ? 'Sharing stopped. Trip mudinjachu.'
-                     : '❌ ' + (r.data.error || 'Stop aagala.');
+    r.status === 200 ? 'Sharing stopped. The trip has ended.'
+                     : '❌ ' + (r.data.error || 'Could not stop sharing.');
   refresh();
 }
 
@@ -444,7 +451,7 @@ function boardedKey(){
 function boarded(){ return localStorage.getItem(boardedKey()) === '1'; }
 function paintBoardBtn(){
   document.getElementById('boardBtn').textContent =
-    boarded() ? '🚶 Erangiten (-1)' : '🙋 Naan eriten (+1)';
+    boarded() ? '🚶 I Got Down (-1)' : '🙋 I Boarded (+1)';
 }
 async function toggleBoard(){
   const bus = currentBus();
@@ -465,17 +472,17 @@ function lockAdmin(){
   document.getElementById('adminControls').style.display = 'none';
 }
 async function verifyAdmin(){
-  if (!officeCode()) return officeMsg('Admin code enter pannunga.');
+  if (!officeCode()) return officeMsg('Please enter the admin code.');
   const r = await post('/api/admin/verify', {}, {'x-admin-code': officeCode()});
   if (r.status === 200){
     adminUnlocked = true;
     document.getElementById('adminControls').style.display = '';
-    officeMsg('✅ Admin unlock aagiduchu. Total buses: ' + r.data.busCount +
-      '. Ippo bus / stops manage pannalam.');
+    officeMsg('✅ Admin unlocked. Total buses: ' + r.data.busCount +
+      '. You can now manage buses and stops.');
     refresh();
   } else {
     lockAdmin();
-    officeMsg('❌ ' + (r.data.error || 'Admin code thappu.'));
+    officeMsg('❌ ' + (r.data.error || 'Incorrect admin code.'));
   }
 }
 async function adminCall(method, path, body){
@@ -485,11 +492,11 @@ async function adminCall(method, path, body){
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 || r.status === 503){
     lockAdmin();
-    officeMsg('❌ ' + (data.error || 'Admin code thappu.'));
+    officeMsg('❌ ' + (data.error || 'Incorrect admin code.'));
   } else if (r.status !== 200) {
-    officeMsg('❌ ' + (data.error || 'Save aagala, marubadiyum try pannunga.'));
+    officeMsg('❌ ' + (data.error || 'Could not save. Please try again.'));
   } else {
-    officeMsg('✅ Save aagiduchu. Ella students-kum pudhu details theriyum.');
+    officeMsg('✅ Saved. All students will see the updated details.');
   }
   refresh();
   return r.status;
@@ -503,8 +510,8 @@ async function addBus(){
   const name = document.getElementById('newBusName').value.trim();
   const routeLabel = document.getElementById('newBusRoute').value.trim();
   const dc = document.getElementById('newBusDriverCode').value.trim();
-  if (!name) return officeMsg('Bus name / number venum. Example: Bus 132');
-  if (dc.length < 4) return officeMsg('Pudhu bus driver code minimum 4 characters venum.');
+  if (!name) return officeMsg('Please enter the bus name or number. Example: Bus 132');
+  if (dc.length < 4) return officeMsg('The new bus driver code must be at least 4 characters.');
   const copyStops = document.getElementById('copyStops').checked;
   const status = await adminCall('POST', '/api/admin/buses',
     {name, routeLabel, driverCode: dc, copyStopsFromBusId: copyStops ? 'bus-131' : ''});
@@ -512,7 +519,7 @@ async function addBus(){
     document.getElementById('newBusName').value = '';
     document.getElementById('newBusRoute').value = '';
     document.getElementById('newBusDriverCode').value = '';
-    officeMsg('✅ ' + name + ' add aagiduchu. Andha driver-ku avar driver code-a mattum sollunga.');
+    officeMsg('✅ ' + name + ' has been added. Share the driver code only with that driver.');
   }
 }
 async function editBus(id){
@@ -526,27 +533,27 @@ async function editBus(id){
 }
 async function changeDriverCode(id){
   const bus = lastState.buses.find(b => b.id === id);
-  const dc = prompt(bus.name + ' pudhu driver code (driver-ku mattum sollunga):');
+  const dc = prompt('New driver code for ' + bus.name + ' (share it only with the driver):');
   if (dc === null) return;
-  if (dc.trim().length < 4) return officeMsg('Driver code minimum 4 characters venum.');
+  if (dc.trim().length < 4) return officeMsg('The driver code must be at least 4 characters.');
   adminCall('PUT', '/api/admin/buses/' + encodeURIComponent(id), {driverCode: dc.trim()});
 }
 function deleteBus(id){
   const bus = lastState.buses.find(b => b.id === id);
-  if (confirm(bus.name + ' bus-a delete pannalama? Students-ku andha bus theriyaadhu.'))
+  if (confirm('Delete ' + bus.name + '? Students will no longer see this bus.'))
     adminCall('DELETE', '/api/admin/buses/' + encodeURIComponent(id), {});
 }
 function resetCount(id){
   adminCall('POST', '/api/admin/buses/' + encodeURIComponent(id) + '/count/reset', {});
 }
 function useMyLocation(){
-  if (!navigator.geolocation) return officeMsg('Indha phone-la GPS support illa.');
-  officeMsg('GPS theditu irukku… location Allow kudunga.');
+  if (!navigator.geolocation) return officeMsg('GPS is not supported on this phone.');
+  officeMsg('Searching for GPS… please allow location access.');
   navigator.geolocation.getCurrentPosition(pos => {
     document.getElementById('newStopLat').value = pos.coords.latitude.toFixed(6);
     document.getElementById('newStopLng').value = pos.coords.longitude.toFixed(6);
-    officeMsg('✅ Unga ippo irukka idam lat/lng fill aagiduchu.');
-  }, err => officeMsg('Location kedaikala: ' + err.message),
+    officeMsg('✅ Your current latitude and longitude have been filled in.');
+  }, err => officeMsg('Location not available: ' + err.message),
   {enableHighAccuracy:true, timeout:20000});
 }
 async function addStop(){
@@ -555,7 +562,7 @@ async function addStop(){
   const lat = Number(document.getElementById('newStopLat').value);
   const lng = Number(document.getElementById('newStopLng').value);
   if (!name || !isFinite(lat) || !isFinite(lng))
-    return officeMsg('Stop name + lat + lng ellaame venum.');
+    return officeMsg('Please enter the stop name, latitude and longitude.');
   const status = await adminCall('POST',
     '/api/admin/buses/' + encodeURIComponent(adminBusId()) + '/stops',
     {name, afterIndex, lat, lng});
@@ -578,7 +585,7 @@ async function editStop(i){
 }
 function deleteStop(i){
   const cur = adminBus().stops[i];
-  if (confirm(cur.name + ' stop-a delete pannalama?'))
+  if (confirm('Delete the ' + cur.name + ' stop?'))
     adminCall('DELETE', '/api/admin/buses/' + encodeURIComponent(adminBusId()) + '/stops/' + i, {});
 }
 function moveStop(i, dir){
@@ -587,10 +594,15 @@ function moveStop(i, dir){
 }
 
 function etaText(stop){
-  if (!stop || stop.etaMin == null) return '—';
-  if (stop.status === 'current') return 'Ippo inga dhaan irukku';
-  if (stop.etaMin <= 1) return 'Vandhachu / varapogudhu';
+  if (!stop || stop.etaMin == null || !isFinite(stop.etaMin)) return '—';
+  if (stop.status === 'current') return 'The bus is here now';
+  if (stop.etaMin <= 1) return 'Arriving now';
   return '~' + stop.etaMin + ' min';
+}
+// Distance text: if unknown (GPS has not started yet), do not show km —
+// an invalid distance must never appear in the UI.
+function kmText(km){
+  return (km == null || !isFinite(km)) ? '' : km + ' km';
 }
 
 function fillBusSelect(id, buses, keepValue){
@@ -637,35 +649,36 @@ function render(s){
   const where = document.getElementById('where');
   const updated = document.getElementById('updated');
   if (t.status === 'none'){
-    where.textContent = bus.name + ' driver innum GPS start pannala';
-    updated.textContent = 'Driver GPS start panna udane live location inga theriyum.';
+    where.textContent = 'The ' + bus.name + ' driver has not started GPS yet';
+    updated.textContent = 'The live location will appear here as soon as the driver starts GPS.';
   } else {
     where.textContent = t.atStop
-      ? bus.name + ' ippo ' + t.nearestStop + ' stop-la irukku'
-      : bus.name + ' ' + t.between[0] + ' → ' + t.between[1] + ' naduvula irukku';
+      ? bus.name + ' is now at the ' + t.nearestStop + ' stop'
+      : bus.name + ' is between ' + t.between[0] + ' → ' + t.between[1];
     const time = new Date(t.lastUpdatedAt).toLocaleTimeString();
     updated.textContent =
       (t.status === 'live' ? 'Live update: ' + time
-        : t.status === 'stale' ? 'Signal weak — kadaisi update ' + t.ageSec + ' seconds munnadi (' + time + ')'
-        : 'Driver sharing stop pannitaaru — kadaisi location (' + time + ')') +
-      ' · Pakkathula irukka stop: ' + t.nearestStop + ' (' + t.nearestStopKm + ' km)';
+         : t.status === 'stale' ? 'Signal weak — last update ' + t.ageSec + ' seconds ago (' + time + ')'
+        : 'The driver has stopped sharing — last location (' + time + ')') +
+      (t.nearestStop ? ' · Nearest stop: ' + t.nearestStop +
+        (kmText(t.nearestStopKm) ? ' (' + kmText(t.nearestStopKm) + ')' : '') : '');
   }
   document.getElementById('nextStop').textContent = t.nextStop || '—';
   document.getElementById('nextEta').textContent =
-    t.nextStopEtaMin == null ? '—' : '~' + t.nextStopEtaMin + ' min';
+    (t.nextStopEtaMin == null || !isFinite(t.nextStopEtaMin)) ? '—' : '~' + t.nextStopEtaMin + ' min';
   document.getElementById('speed').textContent =
-    t.speedKmh == null ? '—' : t.speedKmh + ' km/h';
+    (t.speedKmh == null || !isFinite(t.speedKmh)) ? '—' : t.speedKmh + ' km/h';
   document.getElementById('crowd').textContent =
-    bus.crowd.level ? bus.crowd.level.toUpperCase() + ' (' + bus.crowd.total + ' votes)' : 'innum vote varala';
+    bus.crowd.level ? bus.crowd.level.toUpperCase() + ' (' + bus.crowd.total + ' votes)' : 'No votes yet';
   document.getElementById('passengerCount').textContent =
-    (bus.passengerCount || 0) + ' peru';
+    (bus.passengerCount || 0) + ((bus.passengerCount || 0) === 1 ? ' person' : ' people');
 
   // Admin bus list + total count.
   document.getElementById('totalBuses').textContent = 'Total buses: ' + s.busCount;
   document.getElementById('adminBusList').innerHTML = buses.map(b =>
     '<div class="office-row"><div class="nm">🚌 ' + esc(b.name) +
     '<br><span class="muted">' + esc(b.routeLabel) + ' · ' + b.stops.length +
-    ' stops · ' + (b.passengerCount || 0) + ' peru</span></div>' +
+    ' stops · ' + (b.passengerCount || 0) + ((b.passengerCount || 0) === 1 ? ' person' : ' people') + '</span></div>' +
     '<button class="btn vote small" onclick="editBus(\'' + esc(b.id) + '\')">Edit</button>' +
     '<button class="btn vote small" onclick="changeDriverCode(\'' + esc(b.id) + '\')">Driver Code</button>' +
     '<button class="btn vote small" onclick="resetCount(\'' + esc(b.id) + '\')">Count Reset</button>' +
@@ -683,11 +696,11 @@ function render(s){
       '<button class="btn vote small" onclick="editStop(' + i + ')">Edit</button>' +
       '<button class="btn stop small" onclick="deleteStop(' + i + ')">Delete</button></div>'
     ).join('')
-    : '<p class="muted">Indha bus-ku innum stops illa. Keezha pudhu stop add pannunga.</p>';
+    : '<p class="muted">This bus has no stops yet. Add a new stop below.</p>';
   const afterSel = document.getElementById('afterStop');
   const afterVal = afterSel.value;
-  afterSel.innerHTML = '<option value="-1">Route start-la (first stop munnadi)</option>' +
-    aBus.stops.map(x => '<option value="' + x.seq + '">' + esc(x.name) + '-ku apram</option>').join('');
+  afterSel.innerHTML = '<option value="-1">At the start of the route (before the first stop)</option>' +
+    aBus.stops.map(x => '<option value="' + x.seq + '">After ' + esc(x.name) + '</option>').join('');
   if (afterVal !== '') afterSel.value = afterVal;
 
   // Route line + stop markers for the selected bus.
@@ -723,7 +736,7 @@ function render(s){
   t.stops.forEach((x, i) => { if (stopMarkers[i]) stopMarkers[i].setStyle({
     fillColor: x.status === 'passed' ? '#22c55e' : x.status === 'current' ? '#facc15' : '#94a3b8'}); });
 
-  // Bus pinnaadi trail line (kadaisi 50 GPS points).
+  // Trail line behind the bus (last 50 GPS points).
   const trailPts = (bus.trail || []).filter(x => x.lat != null).map(x => [x.lat, x.lng]);
   if (trailLine) map.removeLayer(trailLine);
   trailLine = trailPts.length > 1
@@ -736,8 +749,8 @@ function render(s){
     const heading = (p.heading != null && isFinite(p.heading)) ? p.heading : null;
     moveBusSmoothly(bus.id, p.lat, p.lng, heading, p.at, t.status);
     busMarker.bindPopup(esc(bus.name) + ' — College Bus' +
-      (t.status === 'stale' ? '<br>⚠️ Signal weak — kadaisi real location' : '') +
-      (t.nextStop ? '<br>Adutha stop: ' + esc(t.nextStop) : ''));
+      (t.status === 'stale' ? '<br>⚠️ Signal weak — last real location' : '') +
+      (t.nextStop ? '<br>Next stop: ' + esc(t.nextStop) : ''));
     if (followBus && t.status === 'live' && !animRaf) map.panTo([p.lat, p.lng], {animate:true, duration:.8});
   } else if (busMarker){
     if (animRaf) cancelAnimationFrame(animRaf);
@@ -749,22 +762,25 @@ function render(s){
   const sel = document.getElementById('myStop');
   const my = t.stops[Number(sel.value || 0)];
   const myEta = document.getElementById('myEta');
-  if (!my) myEta.textContent = 'Indha bus-ku innum stops set pannala';
-  else if (t.status === 'none') myEta.textContent = 'Driver GPS start panna dhaan ETA theriyum';
-  else if (my.status === 'passed') myEta.textContent = bus.name + ' ' + my.name + ' stop-a kadandhu poachu';
-  else if (my.status === 'current') myEta.textContent = bus.name + ' ippo ' + my.name + ' stop-la dhaan irukku 🚌';
-  else myEta.textContent = my.name + '-ku ' + etaText(my) + ' (' + my.distanceKm + ' km)';
+  if (!my) myEta.textContent = 'No stops have been set for this bus yet';
+  else if (t.status === 'none') myEta.textContent = 'The ETA will appear after the driver starts GPS';
+  else if (my.status === 'passed') myEta.textContent = bus.name + ' has passed the ' + my.name + ' stop';
+  else if (my.status === 'current') myEta.textContent = bus.name + ' is now at the ' + my.name + ' stop 🚌';
+  else myEta.textContent = 'To ' + my.name + ': ' + etaText(my) +
+    (kmText(my.distanceKm) ? ' (' + kmText(my.distanceKm) + ')' : '');
 
   // Route progress list.
   document.getElementById('routeList').innerHTML = t.stops.length
     ? t.stops.map(x =>
       '<div class="stop-row ' + x.status + '"><div class="dot"></div>' +
       '<div class="nm">' + esc(x.name) + '</div>' +
-      '<div class="eta">' + (x.status === 'passed' ? 'Kadandhu poachu ✓'
-        : x.status === 'current' ? '<b>Ippo inga</b>'
-        : '<b>' + etaText(x) + '</b><br>' + x.distanceKm + ' km') + '</div></div>'
+      '<div class="eta">' + (x.status === 'passed' ? 'Passed ✓'
+        : x.status === 'current' ? '<b>Here now</b>'
+        : t.status === 'none' ? 'ETA will appear<br>after GPS starts'
+        : '<b>' + etaText(x) + '</b>' +
+          (kmText(x.distanceKm) ? '<br>' + kmText(x.distanceKm) : '')) + '</div></div>'
     ).join('')
-    : '<p class="muted">Indha bus-ku innum stops illa.</p>';
+    : '<p class="muted">This bus has no stops yet.</p>';
 }
 
 // Favourite-stop near alert: sound + vibration while the page is open.
@@ -788,7 +804,7 @@ function checkNearAlert(bus){
       o.start(); o.stop(ctx.currentTime + 0.6);
     } catch(e) {}
     document.getElementById('myEta').textContent =
-      '🔔 ' + bus.name + ' ' + my.name + ' pakkathula vandhachu! Ready aagunga.';
+      '🔔 ' + bus.name + ' is near ' + my.name + '! Please get ready.';
   }
   if (my.etaMin > 5) alertedFor = null;
 }
@@ -799,7 +815,7 @@ async function refresh(){
     render(st);
     const bus = currentBus();
     if (bus) checkNearAlert(bus);
-  } catch(e){ /* server temporary-a down-na adutha refresh-la sari aagum */ }
+  } catch(e){ /* If the server is temporarily down, the next refresh will recover. */ }
 }
 paintBoardBtn();
 refresh();
