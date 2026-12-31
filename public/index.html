@@ -294,6 +294,53 @@ function toggleFollow(){
 map.on('dragstart', () => { if (followBus) toggleFollow(); });
 let busMarker = null, routeLine = null, routeCasing = null, stopMarkers = [], fitted = false;
 let trailLine = null;
+// Road-following route line: the yellow line should run along the real
+// roads between stops, not cut straight across fields. The road shape
+// comes from the free OSRM routing service (OpenStreetMap data) and is
+// cached per stop list, so it is fetched once — not on every refresh.
+// If routing is unreachable, the straight stop-to-stop line is shown
+// until a later visit can load the road shape.
+const roadRouteCache = {};
+function roadRouteKey(signature){
+  let h = 0;
+  for (let i = 0; i < signature.length; i++)
+    h = ((h << 5) - h + signature.charCodeAt(i)) | 0;
+  return 'bus_tracker_road_route_' + (h >>> 0).toString(36);
+}
+function cachedRoadRoute(signature){
+  if (roadRouteCache[signature]) return roadRouteCache[signature];
+  try {
+    const saved = JSON.parse(localStorage.getItem(roadRouteKey(signature)) || 'null');
+    if (Array.isArray(saved) && saved.length > 1){
+      roadRouteCache[signature] = saved;
+      return saved;
+    }
+  } catch(e) {}
+  return null;
+}
+function loadRoadRoute(signature, stops){
+  if (roadRouteCache[signature]) return Promise.resolve(roadRouteCache[signature]);
+  const coords = stops.map(x => x.lng + ',' + x.lat).join(';');
+  const url = 'https://router.project-osrm.org/route/v1/driving/' + coords +
+    '?overview=full&geometries=geojson';
+  return fetch(url)
+    .then(r => { if (!r.ok) throw new Error('routing ' + r.status); return r.json(); })
+    .then(data => {
+      const geom = data && data.routes && data.routes[0] &&
+        data.routes[0].geometry && data.routes[0].geometry.coordinates;
+      if (!Array.isArray(geom) || geom.length < 2) throw new Error('no route');
+      // GeoJSON is [lng, lat]; Leaflet wants [lat, lng].
+      const pts = geom.map(c => [c[1], c[0]]);
+      roadRouteCache[signature] = pts;
+      try {
+        localStorage.setItem(roadRouteKey(signature), JSON.stringify(
+          pts.map(p => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5])));
+      } catch(e) {}
+      return pts;
+    })
+    .catch(() => null);
+}
+map.attributionControl.addAttribution('Route: OSRM, OpenStreetMap contributors');
 // Smooth bus movement: GPS updates arrive in jumps, so the marker
 // slides smoothly with requestAnimationFrame. When data is stale,
 // it does not extrapolate — it stays at the last real point.
@@ -714,8 +761,23 @@ function render(s){
     stopMarkers.forEach(m => map.removeLayer(m));
     stopMarkers = [];
     if (latlngs.length > 1){
-      routeCasing = L.polyline(latlngs, {color:'#ffffff', weight:9, opacity:.9}).addTo(map);
-      routeLine = L.polyline(latlngs, {color:'#facc15', weight:5, opacity:.95}).addTo(map);
+      // Draw the cached road shape when we have it; otherwise draw the
+      // straight line first and swap in the road shape when it loads.
+      const roadPts = cachedRoadRoute(signature);
+      const linePts = roadPts || latlngs;
+      routeCasing = L.polyline(linePts, {color:'#ffffff', weight:9, opacity:.9}).addTo(map);
+      routeLine = L.polyline(linePts, {color:'#facc15', weight:5, opacity:.95}).addTo(map);
+      if (!roadPts){
+        loadRoadRoute(signature, t.stops).then(pts => {
+          // Only apply if the same bus/stops are still on screen.
+          if (!pts || render._sig !== signature || !routeLine) return;
+          routeCasing.setLatLngs(pts);
+          routeLine.setLatLngs(pts);
+          routeLine.bringToFront();
+          stopMarkers.forEach(m => m.bringToFront && m.bringToFront());
+          if (busMarker) busMarker.setZIndexOffset(1000);
+        });
+      }
       stopMarkers = t.stops.map(x => L.circleMarker([x.lat, x.lng],
         {radius:8, color:'#ffffff', weight:3, fillColor:'#94a3b8', fillOpacity:1})
         .addTo(map).bindPopup(esc(x.name))
