@@ -18,7 +18,7 @@
 <style>
   *{box-sizing:border-box}
   body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
-  header{padding:14px 16px;background:#facc15;color:#111827}
+  header{padding:14px 16px;background:#facc15;color:#111827;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   header h1{margin:0;font-size:20px} header p{margin:4px 0 0;font-size:13px}
   nav{display:flex;gap:6px;padding:10px}
   nav button{flex:1;padding:11px;border:0;border-radius:10px;background:#1e293b;color:#e2e8f0;font-weight:700;font-size:15px}
@@ -85,7 +85,7 @@
 </style>
 </head>
 <body>
-<header>
+<header id="appHeader">
   <h1 id="appTitle">🚌 College Bus — Live GPS Tracker</h1>
   <p>The Kavery Engineering College, M. Kalipatti, Mecheri · <span id="busCountLabel">1 bus</span></p>
 </header>
@@ -565,13 +565,13 @@ function revealAdmin(){
   adminRevealed = true;
   document.getElementById('adminTabBtn').style.display = '';
 }
-let titleTaps = 0, lastTitleTap = 0;
-document.getElementById('appTitle').addEventListener('click', () => {
+let headerTaps = [];
+document.getElementById('appHeader').addEventListener('click', () => {
   const now = Date.now();
-  titleTaps = (now - lastTitleTap > 1000) ? 1 : titleTaps + 1;
-  lastTitleTap = now;
-  if (titleTaps >= 5){
-    titleTaps = 0;
+  headerTaps = headerTaps.filter(t => now - t <= 3000);
+  headerTaps.push(now);
+  if (headerTaps.length >= 5){
+    headerTaps = [];
     revealAdmin();
     showTab('admin');
     history.replaceState(null, '', '#admin');
