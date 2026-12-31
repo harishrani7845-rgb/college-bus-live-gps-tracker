@@ -73,6 +73,9 @@
   .leaflet-control-attribution a{color:#facc15!important}
   .stop-label{background:rgba(15,23,42,.85)!important;border:1px solid rgba(250,204,21,.7)!important;color:#fff!important;font-weight:700;font-size:11px;border-radius:999px;padding:2px 7px;box-shadow:0 1px 5px rgba(0,0,0,.5)}
   .stop-label:before{display:none}
+  .dir-toggle{display:flex;gap:6px;margin-top:10px}
+  .dir-toggle button{flex:1;padding:11px 6px;border:0;border-radius:10px;background:#0f172a;color:#e2e8f0;font-weight:800;font-size:14px;border:1px solid #334155}
+  .dir-toggle button.active{background:#facc15;color:#111827;border-color:#facc15}
   .bus-marker{position:relative;width:52px;height:52px}
   .bus-marker .pulse{position:absolute;inset:6px;border-radius:50%;background:rgba(34,197,94,.35);animation:buspulse 1.6s ease-out infinite}
   .bus-marker .core{position:absolute;inset:9px;border-radius:50%;background:#facc15;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:21px;box-shadow:0 3px 10px rgba(0,0,0,.55)}
@@ -99,6 +102,11 @@
     <h2>Which bus do you want to track?</h2>
     <select id="studentBus"></select>
     <p class="muted" id="studentRoute"></p>
+    <div class="dir-toggle" role="group" aria-label="Trip direction">
+      <button id="dirMorningBtn" onclick="setDirection('toCollege', true)">Morning</button>
+      <button id="dirEveningBtn" onclick="setDirection('toKarimangalam', true)">Evening</button>
+    </div>
+    <p class="muted" id="directionNote" style="margin:6px 0 0"></p>
   </div>
   <div class="map-wrap">
     <div id="map"></div>
@@ -242,6 +250,7 @@
       <li><b>Only the driver</b> selects the bus, enters the driver code, taps <b>Start GPS</b>, and allows location access. There is no need to buy a GPS device — the driver's phone GPS works as the bus GPS.</li>
       <li>The bus location is sent to the server continuously.</li>
       <li>In <b>Track Bus</b>, students can see live where the bus is now, what the next stop is, and <b>when it will reach their stop</b> (approximate ETA).</li>
+      <li>The map shows <b>one trip direction at a time</b>: in the morning only the road line towards the college, and in the evening only the road line back towards Karimangalam. The direction is selected automatically by the time of day and by the live bus movement, and you can also tap the Morning / Evening buttons to see either trip.</li>
       <li>Seat crowd is shown from student votes, without a conductor. The number of people on the bus is shown through the "I Boarded / I Got Down" count.</li>
       <li>Only <b>Harish (admin)</b> can add a new bus or stop, after entering the admin code in the Admin tab. The driver can only share GPS, and students can only view.</li>
       <li>When the driver taps Stop, students see "Sharing stopped". An old location is never shown as live.</li>
@@ -341,6 +350,148 @@ function loadRoadRoute(signature, stops){
     .catch(() => null);
 }
 map.attributionControl.addAttribution('Route: OSRM, OpenStreetMap contributors');
+
+// ---- Trip direction (morning up / evening down) ----
+// Morning: first stop -> last stop (Karimangalam -> College).
+// Evening: last stop -> first stop (College -> Karimangalam).
+// Only ONE direction's road line is ever drawn on the map.
+// Auto choice: live bus movement first; otherwise India time
+// (before 12:00 = morning trip, 12:00 onwards = evening trip).
+// A manual tap on Morning/Evening overrides auto until page reload.
+let tripDirection = null;       // 'toCollege' | 'toKarimangalam'
+let directionManual = false;
+let directionBusId = null;
+let lastViewStops = [];         // stops in the shown direction order
+
+function shortStopName(name){
+  if (/college/i.test(name)) return 'College';
+  return name.replace(/\s+(New\s+)?Bus Stand$/i, '');
+}
+function istHour(){
+  try {
+    return Number(new Intl.DateTimeFormat('en-GB',
+      {timeZone:'Asia/Kolkata', hour:'numeric', hourCycle:'h23'}).format(new Date()));
+  } catch(e) { return new Date().getHours(); }
+}
+function haversineKm(a, b){
+  const R = 6371, rad = d => d * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat/2)**2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+// How far along the stored (morning) stop order a point is, in km.
+function alongRouteKm(stops, point){
+  const rad = d => d * Math.PI / 180;
+  let along = 0, best = null;
+  for (let i = 0; i < stops.length - 1; i++){
+    const a = stops[i], b = stops[i + 1];
+    const segKm = haversineKm(a, b) * 1.25;
+    const kx = 111.32 * Math.cos(rad((a.lat + b.lat) / 2)), ky = 110.57;
+    const dx = (b.lng - a.lng) * kx, dy = (b.lat - a.lat) * ky;
+    const len2 = dx*dx + dy*dy || 1;
+    const t = Math.max(0, Math.min(1,
+      (((point.lng - a.lng) * kx) * dx + ((point.lat - a.lat) * ky) * dy) / len2));
+    const off = Math.hypot((point.lng - a.lng) * kx - t * dx,
+                           (point.lat - a.lat) * ky - t * dy);
+    if (!best || off < best.off) best = {off, along: along + t * segKm};
+    along += segKm;
+  }
+  return best ? best.along : 0;
+}
+function autoDirection(bus){
+  const t = bus.tracking;
+  // 1) Live movement: compare route progress of an older trail point
+  //    with the latest point. Moving to higher stop numbers = morning
+  //    trip; moving to lower stop numbers = evening trip.
+  if (t.status === 'live' && bus.latestPing && bus.latestPing.lat != null){
+    const trail = (bus.trail || []).filter(x => x.lat != null);
+    const latest = bus.latestPing;
+    for (let i = trail.length - 1; i >= 0; i--){
+      if (haversineKm(trail[i], latest) >= 0.3){
+        const delta = alongRouteKm(t.stops, latest) - alongRouteKm(t.stops, trail[i]);
+        if (delta >= 0.25) return 'toCollege';
+        if (delta <= -0.25) return 'toKarimangalam';
+        break;
+      }
+    }
+    // Live but not enough movement yet (e.g. waiting at a stop):
+    // keep the direction already shown for this bus.
+    if (tripDirection && directionBusId === bus.id) return tripDirection;
+  }
+  // 2) No live movement: choose by India time of day.
+  return istHour() < 12 ? 'toCollege' : 'toKarimangalam';
+}
+function setDirection(dir, manual){
+  tripDirection = dir;
+  if (manual) directionManual = true;
+  if (lastState) render(lastState);
+}
+// Direction-aware view of the tracking summary: stops, next stop,
+// between-stops and ETAs all follow the shown trip direction.
+// (The server summary always uses the stored morning order, so the
+// evening view is recomputed here with the same maths.)
+function directionView(bus, dir){
+  const t = bus.tracking;
+  const ordered = dir === 'toCollege' ? t.stops.slice() : t.stops.slice().reverse();
+  const ping = bus.latestPing;
+  if (!ping || ping.lat == null || ordered.length < 2 || t.status === 'none'){
+    return Object.assign({}, t, {
+      stops: ordered.map((x, i) => Object.assign({}, x,
+        {seq:i, status:'upcoming', distanceKm:null, etaMin:null})),
+      nextStop:null, nextStopEtaMin:null, between:null, atStop:false,
+      nearestStop:null, nearestStopKm:null});
+  }
+  const dist = [0];
+  for (let i = 1; i < ordered.length; i++)
+    dist.push(dist[i-1] + haversineKm(ordered[i-1], ordered[i]) * 1.25);
+  const rad = d => d * Math.PI / 180;
+  let best = null;
+  for (let i = 0; i < ordered.length - 1; i++){
+    const a = ordered[i], b = ordered[i + 1];
+    const kx = 111.32 * Math.cos(rad((a.lat + b.lat) / 2)), ky = 110.57;
+    const dx = (b.lng - a.lng) * kx, dy = (b.lat - a.lat) * ky;
+    const len2 = dx*dx + dy*dy || 1;
+    const f = Math.max(0, Math.min(1,
+      (((ping.lng - a.lng) * kx) * dx + ((ping.lat - a.lat) * ky) * dy) / len2));
+    const off = Math.hypot((ping.lng - a.lng) * kx - f * dx,
+                           (ping.lat - a.lat) * ky - f * dy);
+    if (!best || off < best.off)
+      best = {off, segmentIndex:i, alongKm: dist[i] + f * (dist[i+1] - dist[i])};
+  }
+  let nearestIndex = 0, nearestKm = Infinity;
+  ordered.forEach((x, i) => {
+    const d = haversineKm(ping, x);
+    if (d < nearestKm){ nearestKm = d; nearestIndex = i; }
+  });
+  const speedKmh = (ping.speedKmh != null && ping.speedKmh >= 10)
+    ? Math.min(ping.speedKmh, 65) : 35;
+  const atStop = nearestKm <= 0.4;
+  const nextIndex = atStop
+    ? Math.min(nearestIndex + 1, ordered.length - 1)
+    : best.segmentIndex + 1;
+  const stopList = ordered.map((x, i) => {
+    const remainingKm = dist[i] - best.alongKm;
+    let status = 'upcoming';
+    if (atStop && i === nearestIndex) status = 'current';
+    else if (remainingKm < -0.4) status = 'passed';
+    else if (!atStop && i === best.segmentIndex) status = 'passed';
+    return Object.assign({}, x, {seq:i, status,
+      distanceKm: status === 'passed' ? null
+        : Math.max(0, Math.round(remainingKm * 10) / 10),
+      etaMin: status === 'passed' ? null
+        : Math.max(0, Math.round((Math.max(0, remainingKm) / speedKmh) * 60))});
+  });
+  return Object.assign({}, t, {
+    stops: stopList,
+    atStop,
+    nearestStop: ordered[nearestIndex].name,
+    nearestStopKm: Math.round(nearestKm * 10) / 10,
+    between: atStop ? null
+      : [ordered[best.segmentIndex].name, ordered[best.segmentIndex + 1].name],
+    nextStop: ordered[nextIndex].name,
+    nextStopEtaMin: stopList[nextIndex].etaMin});
+}
 // Smooth bus movement: GPS updates arrive in jumps, so the marker
 // slides smoothly with requestAnimationFrame. When data is stale,
 // it does not extrapolate — it stays at the last real point.
@@ -683,9 +834,31 @@ function render(s){
   adminSel.onchange = () => render(lastState);
 
   const bus = currentBus();
-  const t = bus.tracking, p = bus.latestPing;
-  document.getElementById('studentRoute').textContent =
-    bus.name + ' · ' + bus.routeLabel;
+  const p = bus.latestPing;
+  if (!directionManual || !tripDirection) tripDirection = autoDirection(bus);
+  directionBusId = bus.id;
+  const dir = tripDirection;
+  const t = directionView(bus, dir);
+  lastViewStops = t.stops;
+  const firstStop = t.stops[0], lastStop = t.stops[t.stops.length - 1];
+  document.getElementById('studentRoute').textContent = firstStop && lastStop
+    ? bus.name + ' · ' + (dir === 'toCollege' ? 'Morning' : 'Evening') +
+      ' trip: ' + firstStop.name + ' → ' + lastStop.name
+    : bus.name + ' · ' + bus.routeLabel;
+  const storedStops = bus.tracking.stops;
+  if (storedStops.length > 1){
+    document.getElementById('dirMorningBtn').textContent =
+      '🌅 Morning · To ' + shortStopName(storedStops[storedStops.length - 1].name);
+    document.getElementById('dirEveningBtn').textContent =
+      '🌆 Evening · To ' + shortStopName(storedStops[0].name);
+  }
+  document.getElementById('dirMorningBtn').classList.toggle('active', dir === 'toCollege');
+  document.getElementById('dirEveningBtn').classList.toggle('active', dir === 'toKarimangalam');
+  document.getElementById('directionNote').textContent = directionManual
+    ? 'Showing the ' + (dir === 'toCollege' ? 'morning' : 'evening') +
+      ' trip road line only. Reload the page to return to automatic selection.'
+    : 'Only the ' + (dir === 'toCollege' ? 'morning' : 'evening') +
+      ' trip road line is shown. It is selected automatically by time and live bus movement.';
   paintBoardBtn();
 
   const badge = document.getElementById('badge');
@@ -752,7 +925,7 @@ function render(s){
 
   // Route line + stop markers for the selected bus.
   const latlngs = t.stops.map(x => [x.lat, x.lng]);
-  const signature = bus.id + '|' +
+  const signature = bus.id + '|' + dir + '|' +
     t.stops.map(x => x.name + '@' + x.lat + ',' + x.lng).join('|');
   if (!routeLine || signature !== render._sig){
     render._sig = signature;
@@ -785,13 +958,13 @@ function render(s){
       if (!fitted){ map.fitBounds(routeLine.getBounds().pad(0.08)); fitted = true; }
     } else { routeLine = null; routeCasing = null; }
     const sel = document.getElementById('myStop');
-    const prevName = localStorage.getItem('bus_tracker_my_stop_' + bus.id);
+    const prevName = localStorage.getItem('bus_tracker_my_stop_' + bus.id + '_' + dir);
     sel.innerHTML = t.stops.map(x =>
       '<option value="' + x.seq + '">' + esc(x.name) + '</option>').join('');
     const prev = t.stops.find(x => x.name === prevName);
     sel.value = String(prev ? prev.seq : Math.max(0, t.stops.length - 1));
     sel.onchange = () => {
-      localStorage.setItem('bus_tracker_my_stop_' + bus.id, t.stops[Number(sel.value)].name);
+      localStorage.setItem('bus_tracker_my_stop_' + bus.id + '_' + dir, t.stops[Number(sel.value)].name);
       render(lastState);
     };
   }
@@ -852,7 +1025,7 @@ function checkNearAlert(bus){
   const box = document.getElementById('nearAlert');
   if (!box || !box.checked || t.status !== 'live') return;
   const sel = document.getElementById('myStop');
-  const my = t.stops[Number(sel.value || 0)];
+  const my = lastViewStops[Number(sel.value || 0)];
   if (!my || my.etaMin == null || my.status === 'passed') return;
   const key = bus.id + ':' + my.name;
   if (my.etaMin <= 3 && alertedFor !== key){
