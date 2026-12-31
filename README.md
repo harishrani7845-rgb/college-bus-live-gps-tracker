@@ -22,7 +22,7 @@ Project submission: 25/12/2026 (website + report + PPT).
 There are **no default codes in the code**. If `ADMIN_CODE` is not set on
 the server, every admin API returns 503 and nobody can make admin changes.
 If `DRIVER_CODE` is not set, Bus 131 GPS sharing returns 503 until Harish
-sets it. Driver codes are stored server-side only and are never sent in
+sets it. Driver codes are stored server-side only as hashes and are never sent in
 `/api/state` or shown in any list.
 
 ## Route — Bus 131 (seeded bus)
@@ -46,8 +46,10 @@ optionally copying Bus 131's stops, then adjust stops per bus.
    location. The server rejects GPS updates with a wrong code, another
    bus's code, or the admin code. No GPS device to buy — driver phone GPS.
 3. **Seat crowd without a conductor:** students vote Empty / Medium / Full
-   per bus, and tap "I Boarded / I Got Down" for a live passenger count
-   (one phone = one count). Only the admin can reset the count to 0.
+   per bus (one vote per phone, votes expire after 20 minutes, shown with
+   a confidence level), and tap "I Boarded / I Got Down" for a live
+   passenger count (one phone = one count, double taps are ignored).
+   Crowd and count reset automatically for a new day / new trip.
 4. **Admin (Harish only):** after unlocking with the admin code: total
    bus count, add a new bus (name/number, route, its driver code, optional
    copy of Bus 131 stops), edit/delete buses, change driver codes, and
@@ -59,9 +61,10 @@ optionally copying Bus 131's stops, then adjust stops per bus.
 6. Tab deep-links: `#bus`, `#driver`, `#how`. Privacy policy at
    `/privacy`. iPhone Home Screen / PWA support with the Kavery icon.
 
-> **Persistence note:** buses, stops and counts are kept in server memory.
-> On the free Render plan they reset to the seeded Bus 131 when the server
-> restarts or sleeps for a long time. A permanent database is future work.
+> **Persistence:** connect the free database below and buses, stops,
+> driver codes (stored only as hashes), crowd and counts survive server
+> restarts. Without it the app still runs, but data is kept in server
+> memory and resets when the free server restarts.
 
 ## Setup — codes (Harish only)
 
@@ -73,6 +76,14 @@ driver code only to that bus's driver):
 |----------|---------|
 | `ADMIN_CODE` | Harish's admin code — unlocks adding buses/stops |
 | `DRIVER_CODE` | Bus 131 driver code — give only to the Bus 131 driver |
+| `UPSTASH_REDIS_REST_URL` | Free database REST URL (Upstash) — permanent storage |
+| `UPSTASH_REDIS_REST_TOKEN` | Free database REST token — keep secret |
+
+Free database setup (one time, about 5 minutes): create a free account at
+upstash.com, create a free Redis database, copy its **REST URL** and
+**REST TOKEN**, and add them in Render → Environment with the two names
+above. Never share the token with anyone. After saving, Render redeploys
+and the data is saved permanently from then on.
 
 After saving, Render redeploys automatically. Until both are set, admin
 changes and Bus 131 GPS sharing stay locked (503) by design.
@@ -127,7 +138,5 @@ select bus → code → Start GPS → Allow. Students: Track Bus → select bus.
 
 ## Future work
 
-- Permanent database so added buses/stops survive server restarts
 - Door IR sensor to count boarding/alighting automatically
-- Road-network routing for even more accurate ETA
 - Trip history and delay alerts

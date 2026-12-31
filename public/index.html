@@ -14,6 +14,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bus 131">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://server.arcgisonline.com">
+<link rel="preconnect" href="https://router.project-osrm.org">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   *{box-sizing:border-box}
@@ -82,9 +85,14 @@
   .bus-marker .arrow{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}
   .bus-marker .arrow i{display:block;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:16px solid #22c55e;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));transform:translate(-8px,-34px)}
   @keyframes buspulse{0%{transform:scale(.65);opacity:.9}100%{transform:scale(1.45);opacity:0}}
+  #loading{position:fixed;inset:0;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:2000;text-align:center;padding:20px}
+  #loading .spin{width:42px;height:42px;border-radius:50%;border:5px solid #334155;border-top-color:#facc15;animation:busspin 1s linear infinite}
+  @keyframes busspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
+<div id="loading"><div class="spin"></div><div><b>Loading the bus tracker…</b></div>
+<div class="muted">If this is the first open after a long time, the free server may take up to a minute to wake up. Please wait.</div></div>
 <header id="appHeader">
   <h1 id="appTitle">🚌 College Bus — Live GPS Tracker</h1>
   <p>The Kavery Engineering College, M. Kalipatti, Mecheri · <span id="busCountLabel">1 bus</span></p>
@@ -146,6 +154,7 @@
   <div class="card">
     <h2>Seat crowd</h2>
     <p>Current crowd: <b id="crowd">—</b></p>
+    <p class="muted" id="crowdNote">Votes from students on the bus. One vote per phone; votes expire after 20 minutes.</p>
     <p class="muted">If you are on the bus, please vote (there is no conductor):</p>
     <button class="btn vote" onclick="vote('empty')">Empty</button>
     <button class="btn vote" onclick="vote('medium')">Medium</button>
@@ -195,8 +204,7 @@
     <p id="officeStatus" class="muted">Enter the admin code and tap Unlock.</p>
     <p class="muted" id="adminSetupNote" style="display:none">⚠️ The admin code has not been set on the server yet.
        Admin will unlock only after Harish sets <b>ADMIN_CODE</b> in Render. Until then, nobody can add anything.</p>
-    <p class="muted">Note: buses and stops are stored in server memory. If the free server restarts or sleeps for a long time,
-       added buses and stops will reset. A permanent database is future work.</p>
+    <p class="muted" id="storageNote">Checking how buses and stops are stored…</p>
   </div>
 
   <div id="adminControls" style="display:none">
@@ -442,9 +450,19 @@ function directionView(bus, dir){
       nextStop:null, nextStopEtaMin:null, between:null, atStop:false,
       nearestStop:null, nearestStopKm:null});
   }
-  const dist = [0];
-  for (let i = 1; i < ordered.length; i++)
-    dist.push(dist[i-1] + haversineKm(ordered[i-1], ordered[i]) * 1.25);
+  // Real road distances from the server (OSRM) when available, in the
+  // shown direction; straight-line estimate only as a fallback.
+  const road = t.roadStopDistancesKm;
+  let dist;
+  if (Array.isArray(road) && road.length === ordered.length){
+    const total = road[road.length - 1];
+    dist = dir === 'toCollege' ? road.slice()
+      : ordered.map((x, i) => total - road[road.length - 1 - i]);
+  } else {
+    dist = [0];
+    for (let i = 1; i < ordered.length; i++)
+      dist.push(dist[i-1] + haversineKm(ordered[i-1], ordered[i]) * 1.25);
+  }
   const rad = d => d * Math.PI / 180;
   let best = null;
   for (let i = 0; i < ordered.length - 1; i++){
@@ -464,8 +482,7 @@ function directionView(bus, dir){
     const d = haversineKm(ping, x);
     if (d < nearestKm){ nearestKm = d; nearestIndex = i; }
   });
-  const speedKmh = (ping.speedKmh != null && ping.speedKmh >= 10)
-    ? Math.min(ping.speedKmh, 65) : 35;
+  const speedKmh = t.etaSpeedKmh || 32; // smoothed live speed from server
   const atStop = nearestKm <= 0.4;
   const nextIndex = atStop
     ? Math.min(nearestIndex + 1, ordered.length - 1)
@@ -476,11 +493,16 @@ function directionView(bus, dir){
     if (atStop && i === nearestIndex) status = 'current';
     else if (remainingKm < -0.4) status = 'passed';
     else if (!atStop && i === best.segmentIndex) status = 'passed';
+    const eta = status === 'passed' ? null
+      : Math.max(0, Math.round((Math.max(0, remainingKm) / speedKmh) * 60 +
+          Math.max(0, i - nextIndex) * 0.5));
+    const spread = eta === null ? null : Math.max(2, Math.round(eta * 0.25));
     return Object.assign({}, x, {seq:i, status,
       distanceKm: status === 'passed' ? null
         : Math.max(0, Math.round(remainingKm * 10) / 10),
-      etaMin: status === 'passed' ? null
-        : Math.max(0, Math.round((Math.max(0, remainingKm) / speedKmh) * 60))});
+      etaMin: eta,
+      etaMinLow: eta === null ? null : Math.max(0, eta - spread),
+      etaMinHigh: eta === null ? null : eta + spread});
   });
   return Object.assign({}, t, {
     stops: stopList,
@@ -598,6 +620,16 @@ function tabFromHash(){
 }
 window.addEventListener('hashchange', tabFromHash);
 tabFromHash();
+// One random ID per phone, so one phone = one crowd vote / one count.
+function deviceId(){
+  let id = localStorage.getItem('bus_tracker_device');
+  if (!id){
+    id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+      : 'd' + Date.now() + Math.random().toString(36).slice(2);
+    localStorage.setItem('bus_tracker_device', id);
+  }
+  return id;
+}
 const esc = t => String(t).replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -619,12 +651,56 @@ function currentBus(){
 }
 const vote = level => {
   const bus = currentBus();
-  post('/api/crowd', {level, busId: bus ? bus.id : ''}).then(refresh);
+  post('/api/crowd', {level, busId: bus ? bus.id : '', deviceId: deviceId()}).then(refresh);
 };
 
 function driverCode(){ return document.getElementById('driverCode').value.trim(); }
 function driverBusId(){ return document.getElementById('driverBus').value; }
 
+// Web driver sharing with battery/data saver: upload about every 15s
+// moving, 20s slow, 45s stopped (sooner after 150m), plus a heartbeat
+// timer that resends the last location even if GPS callbacks pause.
+// For screen-off sharing the Android app is still the right choice.
+let shareTimer = null, lastFix = null, lastSentAt = 0, lastSentFix = null;
+let shareBackoffUntil = 0, wakeLock = null;
+function uploadIntervalMs(speedKmh){
+  if (speedKmh >= 15) return 15000;
+  if (speedKmh >= 5) return 20000;
+  return 45000;
+}
+async function sendFix(fix){
+  const status = document.getElementById('shareStatus');
+  const r = await post('/api/ping',
+    {busId: driverBusId(), lat: Math.round(fix.lat * 1e6) / 1e6,
+     lng: Math.round(fix.lng * 1e6) / 1e6, kind:'live',
+     speedKmh: fix.speedKmh, heading: fix.heading},
+    {'x-driver-code': driverCode()});
+  if (r.status === 401 || r.status === 503){
+    status.textContent = '❌ ' + (r.data.error || 'Incorrect driver code.');
+    stopShare(false);
+    return false;
+  }
+  if (r.status !== 200){
+    shareBackoffUntil = Date.now() + 30000;
+    status.textContent = 'Server is slow. GPS is still on; the latest location will be sent shortly.';
+    return false;
+  }
+  lastSentAt = Date.now(); lastSentFix = fix;
+  status.textContent = 'Live sharing is on ✅ ' + new Date().toLocaleTimeString() +
+    ' — students can now see the bus live. Battery saver: updates about every ' +
+    Math.round(uploadIntervalMs(fix.speedKmh || 0) / 1000) + ' seconds.';
+  return true;
+}
+function maybeSendFix(fix, force){
+  lastFix = fix;
+  const now = Date.now();
+  if (now < shareBackoffUntil) return;
+  const moved = lastSentFix
+    ? haversineKm(lastSentFix, fix) * 1000 : Infinity;
+  const due = now - lastSentAt >= uploadIntervalMs(fix.speedKmh || 0);
+  if (force || !lastSentAt || due || (moved >= 150 && now - lastSentAt >= 10000))
+    sendFix(fix);
+}
 function startShare(){
   const status = document.getElementById('shareStatus');
   if (!navigator.geolocation){
@@ -632,29 +708,30 @@ function startShare(){
     return;
   }
   status.textContent = 'Searching for GPS… please allow location permission.';
-  watchId = navigator.geolocation.watchPosition(async pos => {
+  if (navigator.wakeLock) navigator.wakeLock.request('screen')
+    .then(w => { wakeLock = w; }).catch(() => {});
+  watchId = navigator.geolocation.watchPosition(pos => {
     const {latitude:lat, longitude:lng, speed, heading} = pos.coords;
-    const r = await post('/api/ping',
-      {busId: driverBusId(), lat, lng, kind:'live',
-       speedKmh: speed == null ? null : Math.round(speed * 3.6),
-       heading: heading == null || isNaN(heading) ? null : Math.round(heading)},
-      {'x-driver-code': driverCode()});
-    if (r.status === 401 || r.status === 503){
-      status.textContent = '❌ ' + (r.data.error || 'Incorrect driver code.');
-      navigator.geolocation.clearWatch(watchId); watchId = null;
-      return;
-    }
-    status.textContent = 'Live sharing is on ✅ ' + new Date().toLocaleTimeString() +
-      ' — students can now see the bus live.';
+    maybeSendFix({lat, lng,
+      speedKmh: speed == null ? null : Math.round(speed * 3.6),
+      heading: heading == null || isNaN(heading) ? null : Math.round(heading)});
   }, err => {
     status.textContent = 'Location not available: ' + err.message +
       ' — please allow permission and tap Start again.';
   }, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
+  clearInterval(shareTimer);
+  shareTimer = setInterval(() => {
+    if (lastFix && Date.now() - lastSentAt >= uploadIntervalMs(lastFix.speedKmh || 0))
+      maybeSendFix(lastFix, true);
+  }, 5000);
 }
 
-async function stopShare(){
+async function stopShare(sendStopped = true){
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
+  clearInterval(shareTimer); shareTimer = null;
+  if (wakeLock) { try { wakeLock.release(); } catch(e) {} wakeLock = null; }
+  if (!sendStopped) return;
   const r = await post('/api/ping', {busId: driverBusId(), kind:'stopped'},
     {'x-driver-code': driverCode()});
   document.getElementById('shareStatus').textContent =
@@ -676,7 +753,7 @@ function paintBoardBtn(){
 async function toggleBoard(){
   const bus = currentBus();
   const action = boarded() ? 'alight' : 'board';
-  const r = await post('/api/board', {action, busId: bus ? bus.id : ''});
+  const r = await post('/api/board', {action, busId: bus ? bus.id : '', deviceId: deviceId()});
   if (r.status === 200){
     localStorage.setItem(boardedKey(), action === 'board' ? '1' : '0');
     paintBoardBtn(); refresh();
@@ -817,6 +894,8 @@ function etaText(stop){
   if (!stop || stop.etaMin == null || !isFinite(stop.etaMin)) return '—';
   if (stop.status === 'current') return 'The bus is here now';
   if (stop.etaMin <= 1) return 'Arriving now';
+  if (stop.etaMinLow != null && stop.etaMinHigh != null && stop.etaMinHigh > stop.etaMinLow)
+    return stop.etaMinLow + '–' + stop.etaMinHigh + ' min';
   return '~' + stop.etaMin + ' min';
 }
 // Distance text: if unknown (GPS has not started yet), do not show km —
@@ -907,11 +986,23 @@ function render(s){
   }
   document.getElementById('nextStop').textContent = t.nextStop || '—';
   document.getElementById('nextEta').textContent =
-    (t.nextStopEtaMin == null || !isFinite(t.nextStopEtaMin)) ? '—' : '~' + t.nextStopEtaMin + ' min';
+    (t.nextStopEtaMin == null || !isFinite(t.nextStopEtaMin)) ? '—'
+      : etaText(t.stops.find(x => x.name === t.nextStop) || {etaMin:t.nextStopEtaMin});
   document.getElementById('speed').textContent =
     (t.speedKmh == null || !isFinite(t.speedKmh)) ? '—' : t.speedKmh + ' km/h';
   document.getElementById('crowd').textContent =
-    bus.crowd.level ? bus.crowd.level.toUpperCase() + ' (' + bus.crowd.total + ' votes)' : 'No votes yet';
+    bus.crowd.level ? bus.crowd.level.toUpperCase() + ' (' + bus.crowd.total +
+      (bus.crowd.total === 1 ? ' vote' : ' votes') + ')' : 'No votes yet';
+  document.getElementById('crowdNote').textContent = bus.crowd.level
+    ? 'From student votes on the bus (' + (bus.crowd.confidence || 'low') +
+      ' confidence' + (bus.crowd.lastVoteAt
+        ? ', last vote ' + new Date(bus.crowd.lastVoteAt).toLocaleTimeString() : '') +
+      '). One vote per phone; votes expire after 20 minutes. This is an estimate, not an exact headcount.'
+    : 'Votes from students on the bus. One vote per phone; votes expire after 20 minutes.';
+  document.getElementById('storageNote').textContent =
+    s.storageMode === 'database'
+      ? 'Buses, stops and driver codes are saved in the database, so they stay after a server restart.'
+      : 'Buses and stops are in server memory for now and will reset if the server restarts. Connect the free database to make them permanent.';
   document.getElementById('passengerCount').textContent =
     (bus.passengerCount || 0) + ((bus.passengerCount || 0) === 1 ? ' person' : ' people');
 
@@ -1066,17 +1157,28 @@ function checkNearAlert(bus){
   if (my.etaMin > 5) alertedFor = null;
 }
 
+let pollTimer = null;
 async function refresh(){
   try{
     const st = await (await fetch('/api/state')).json();
     render(st);
     const bus = currentBus();
     if (bus) checkNearAlert(bus);
-  } catch(e){ /* If the server is temporarily down, the next refresh will recover. */ }
+    const loading = document.getElementById('loading');
+    if (loading) loading.remove();
+    // Poll faster only while a bus is live; slower otherwise, and not
+    // at all while the page is hidden (saves student data/battery).
+    const live = st.buses && st.buses.some(b => b.tracking && b.tracking.status === 'live');
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(refresh, document.hidden ? 30000 : live ? 5000 : 15000);
+  } catch(e){
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(refresh, 10000);
+  }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 paintBoardBtn();
 refresh();
-setInterval(refresh, 5000);
 </script>
 </body>
 </html>
