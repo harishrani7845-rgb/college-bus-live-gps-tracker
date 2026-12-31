@@ -101,7 +101,6 @@
   <button data-tab="track" class="active">🚌 Track Bus</button>
   <button data-tab="driver">🔐 Driver Only</button>
   <button data-tab="admin" id="adminTabBtn" style="display:none">🔑 Admin</button>
-  <button data-tab="how">How It Works</button>
 </nav>
 
 <!-- Student view: live bus location, next stop, ETA to my stop -->
@@ -251,22 +250,7 @@
   </div>
 </section>
 
-<section id="how">
-  <div class="card">
-    <h2>How It Works</h2>
-    <ol>
-      <li><b>Only the driver</b> selects the bus, enters the driver code, taps <b>Start GPS</b>, and allows location access. There is no need to buy a GPS device — the driver's phone GPS works as the bus GPS.</li>
-      <li>The bus location is sent to the server continuously.</li>
-      <li>In <b>Track Bus</b>, students can see live where the bus is now, what the next stop is, and <b>when it will reach their stop</b> (approximate ETA).</li>
-      <li>The map shows <b>one trip direction at a time</b>: in the morning only the road line towards the college, and in the evening only the road line back towards Karimangalam. The direction is selected automatically by the time of day and by the live bus movement, and you can also tap the Morning / Evening buttons to see either trip.</li>
-      <li>Seat crowd is shown from student votes, without a conductor. The number of people on the bus is shown through the "I Boarded / I Got Down" count.</li>
-      <li>The driver can only share GPS, and students can only view. Students cannot add buses or stops.</li>
-      <li>When the driver taps Stop, students see "Sharing stopped". An old location is never shown as live.</li>
-    </ol>
-    <p class="muted">Solo project by Harish, The Kavery Engineering College. Submission date: 25/12/2026.</p>
-    <p><a href="/privacy" style="color:#facc15">Privacy Policy</a></p>
-  </div>
-</section>
+<p style="text-align:center;margin:14px 0 4px"><a href="/privacy" style="color:#facc15">Privacy Policy</a></p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -578,7 +562,7 @@ function moveBusSmoothly(busId, lat, lng, heading, pingAt, status){
 setMapMode(mapMode);
 let watchId = null, lastState = null, adminUnlocked = false;
 
-const TAB_HASH = {track:'bus', driver:'driver', admin:'admin', how:'how'};
+const TAB_HASH = {track:'bus', driver:'driver', admin:'admin'};
 // The Admin tab is hidden by default so students never see it. It is
 // revealed only for this page session (never saved), and the admin
 // code is still checked by the server before anything can change.
@@ -600,6 +584,7 @@ document.getElementById('appHeader').addEventListener('click', () => {
   }
 });
 function showTab(tab){
+  if (!TAB_HASH[tab]) tab = 'track';
   if (tab === 'admin' && !adminRevealed) tab = 'track';
   document.querySelectorAll('nav button').forEach(x =>
     x.classList.toggle('active', x.dataset.tab === tab));
@@ -613,7 +598,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 });
 function tabFromHash(){
   const h = location.hash.replace('#', '');
-  const aliases = {paaru:'track', office:'admin', epdi:'how'};
+  const aliases = {paaru:'track', office:'admin'};
   const tab = aliases[h] || Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h);
   if (tab === 'admin') revealAdmin();
   if (tab) showTab(tab);

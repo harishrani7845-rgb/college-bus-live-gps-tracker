@@ -34,38 +34,6 @@ The Kavery Engineering College
 More buses (for example Bus 132) can be added by the admin,
 optionally copying Bus 131's stops, then adjust stops per bus.
 
-## How it works
-
-1. **Students** open **Track Bus**, select their bus, and see it live on the
-   map with route line, current position ("Where is the bus now?"), next
-   stop, speed, last-updated time (live / signal weak / stopped), and
-   **"When will it reach my stop?"** ETA for their stop. ETA uses live speed
-   when moving (typical route speed otherwise) and is labelled approximate.
-2. **Driver only:** the driver selects their bus in the **Driver Only**
-   tab, enters that bus's driver code, taps **Start GPS** and allows
-   location. The server rejects GPS updates with a wrong code, another
-   bus's code, or the admin code. No GPS device to buy — driver phone GPS.
-3. **Seat crowd without a conductor:** students vote Empty / Medium / Full
-   per bus (one vote per phone, votes expire after 20 minutes, shown with
-   a confidence level), and tap "I Boarded / I Got Down" for a live
-   passenger count (one phone = one count, double taps are ignored).
-   Crowd and count reset automatically for a new day / new trip.
-4. **Admin (Harish only):** after unlocking with the admin code: total
-   bus count, add a new bus (name/number, route, its driver code, optional
-   copy of Bus 131 stops), edit/delete buses, change driver codes, and
-   manage stops per bus (add after any stop with GPS "use my current
-   location" or manual lat/lng, edit, delete, reorder). Changes appear
-   immediately for all students.
-5. Driver taps **Stop** at trip end; students see "Sharing stopped" with
-   the last known location — stale data is never shown as live.
-6. Tab deep-links: `#bus`, `#driver`, `#how`. Privacy policy at
-   `/privacy`. iPhone Home Screen / PWA support with the Kavery icon.
-
-> **Persistence:** connect the free database below and buses, stops,
-> driver codes (stored only as hashes), crowd and counts survive server
-> restarts. Without it the app still runs, but data is kept in server
-> memory and resets when the free server restarts.
-
 ## Setup — codes (Harish only)
 
 Set these in Render → your service → **Environment** (values are secrets —
@@ -125,8 +93,7 @@ on Render (Build: `npm install`, Start: `npm start`, auto-deploy on commit):
 
 https://college-bus-live-gps-tracker.onrender.com/
 
-Share that same link with drivers and students. Driver: Driver Only tab →
-select bus → code → Start GPS → Allow. Students: Track Bus → select bus.
+Share that same link with drivers and students.
 
 ## Tech
 
@@ -134,7 +101,7 @@ select bus → code → Start GPS → Allow. Students: Track Bus → select bus.
 - Leaflet with Esri satellite imagery, road and place-name labels, and OpenStreetMap for the normal map
 - Browser Geolocation API for driver phone GPS
 - Route projection + haversine distance for nearest stop and ETA
-- Clear English UI labels (Track Bus / Driver Only / How It Works)
+- Clear English UI labels (Track Bus / Driver Only)
 
 ## Future work
 
