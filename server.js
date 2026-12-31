@@ -44,18 +44,20 @@ const BUS_131_DRIVER_CODE = process.env.DRIVER_CODE || "";
 const COLLEGE =
   "The Kavery Engineering College, M. Kalipatti, Mecheri, Salem District, Tamil Nadu 636453";
 
-// Bus 131 route stops in order, with map coordinates (Karimangalam -> college).
+// Bus 131 route stops in order (Karimangalam -> college). Coordinates are
+// each town/village's bus stop on the main road the bus uses, not the
+// village centre (checked against OpenStreetMap bus stops, 2026-12-31).
 const BUS_131_STOPS = [
-  { name: "Karimangalam", lat: 12.31243, lng: 78.20346 },
-  { name: "Dharmapuri New Bus Stand", lat: 12.08456, lng: 78.12734 },
-  { name: "Adhiyaman Kottai", lat: 12.07553, lng: 78.12128 },
-  { name: "Gengalapuram", lat: 12.0313, lng: 78.10501 },
-  { name: "Bagalahalli", lat: 12.03563, lng: 78.09311 },
-  { name: "Palayampudur", lat: 12.02432, lng: 78.09845 },
-  { name: "Thoppur", lat: 11.94178, lng: 78.05 },
-  { name: "Mecheri", lat: 11.82498, lng: 77.906 },
-  { name: "M. Kalipatti", lat: 11.83382, lng: 77.94302 },
-  { name: "The Kavery Engineering College", lat: 11.82758, lng: 77.93571 },
+  { name: "Karimangalam", lat: 12.31098, lng: 78.204508 },
+  { name: "Dharmapuri New Bus Stand", lat: 12.135454, lng: 78.135664 },
+  { name: "Adhiyaman Kottai", lat: 12.079044, lng: 78.121588 },
+  { name: "Gengalapuram", lat: 12.039102, lng: 78.103893 },
+  { name: "Bagalahalli", lat: 12.036001, lng: 78.102518 },
+  { name: "Palayampudur", lat: 12.024244, lng: 78.098552 },
+  { name: "Thoppur", lat: 11.94195, lng: 78.049655 },
+  { name: "Mecheri", lat: 11.834154, lng: 77.942514 },
+  { name: "M. Kalipatti", lat: 11.82765, lng: 77.93259 },
+  { name: "The Kavery Engineering College", lat: 11.82774, lng: 77.93574 },
 ];
 
 function makeBus(id, name, routeLabel, stops, driverCode) {
