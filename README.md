@@ -31,7 +31,7 @@ Karimangalam → Dharmapuri New Bus Stand → Adhiyaman Kottai → Gengalapuram 
 Bagalahalli → Palayampudur → Thoppur → Mecheri → M. Kalipatti →
 The Kavery Engineering College
 
-The admin can add more buses (for example Bus 132) from the **Admin** tab,
+More buses (for example Bus 132) can be added by the admin,
 optionally copying Bus 131's stops, then adjust stops per bus.
 
 ## How it works
@@ -48,7 +48,7 @@ optionally copying Bus 131's stops, then adjust stops per bus.
 3. **Seat crowd without a conductor:** students vote Empty / Medium / Full
    per bus, and tap "I Boarded / I Got Down" for a live passenger count
    (one phone = one count). Only the admin can reset the count to 0.
-4. **Admin (Harish only):** Admin tab → admin code → Unlock. Then: total
+4. **Admin (Harish only):** after unlocking with the admin code: total
    bus count, add a new bus (name/number, route, its driver code, optional
    copy of Bus 131 stops), edit/delete buses, change driver codes, and
    manage stops per bus (add after any stop with GPS "use my current
@@ -56,7 +56,7 @@ optionally copying Bus 131's stops, then adjust stops per bus.
    immediately for all students.
 5. Driver taps **Stop** at trip end; students see "Sharing stopped" with
    the last known location — stale data is never shown as live.
-6. Tab deep-links: `#bus`, `#driver`, `#admin`, `#how` (old `#office` and `#epdi` links still work). Privacy policy at
+6. Tab deep-links: `#bus`, `#driver`, `#how`. Privacy policy at
    `/privacy`. iPhone Home Screen / PWA support with the Kavery icon.
 
 > **Persistence note:** buses, stops and counts are kept in server memory.
@@ -123,7 +123,7 @@ select bus → code → Start GPS → Allow. Students: Track Bus → select bus.
 - Leaflet with Esri satellite imagery, road and place-name labels, and OpenStreetMap for the normal map
 - Browser Geolocation API for driver phone GPS
 - Route projection + haversine distance for nearest stop and ETA
-- Clear English UI labels (Track Bus / Driver Only / Admin / How It Works)
+- Clear English UI labels (Track Bus / Driver Only / How It Works)
 
 ## Future work
 

@@ -86,13 +86,13 @@
 </head>
 <body>
 <header>
-  <h1>🚌 College Bus — Live GPS Tracker</h1>
+  <h1 id="appTitle">🚌 College Bus — Live GPS Tracker</h1>
   <p>The Kavery Engineering College, M. Kalipatti, Mecheri · <span id="busCountLabel">1 bus</span></p>
 </header>
 <nav>
   <button data-tab="track" class="active">🚌 Track Bus</button>
   <button data-tab="driver">🔐 Driver Only</button>
-  <button data-tab="admin">🔑 Admin</button>
+  <button data-tab="admin" id="adminTabBtn" style="display:none">🔑 Admin</button>
   <button data-tab="how">How It Works</button>
 </nav>
 
@@ -252,7 +252,7 @@
       <li>In <b>Track Bus</b>, students can see live where the bus is now, what the next stop is, and <b>when it will reach their stop</b> (approximate ETA).</li>
       <li>The map shows <b>one trip direction at a time</b>: in the morning only the road line towards the college, and in the evening only the road line back towards Karimangalam. The direction is selected automatically by the time of day and by the live bus movement, and you can also tap the Morning / Evening buttons to see either trip.</li>
       <li>Seat crowd is shown from student votes, without a conductor. The number of people on the bus is shown through the "I Boarded / I Got Down" count.</li>
-      <li>Only <b>Harish (admin)</b> can add a new bus or stop, after entering the admin code in the Admin tab. The driver can only share GPS, and students can only view.</li>
+      <li>The driver can only share GPS, and students can only view. Students cannot add buses or stops.</li>
       <li>When the driver taps Stop, students see "Sharing stopped". An old location is never shown as live.</li>
     </ol>
     <p class="muted">Solo project by Harish, The Kavery Engineering College. Submission date: 25/12/2026.</p>
@@ -557,7 +557,28 @@ setMapMode(mapMode);
 let watchId = null, lastState = null, adminUnlocked = false;
 
 const TAB_HASH = {track:'bus', driver:'driver', admin:'admin', how:'how'};
+// The Admin tab is hidden by default so students never see it. It is
+// revealed only for this page session (never saved), and the admin
+// code is still checked by the server before anything can change.
+let adminRevealed = false;
+function revealAdmin(){
+  adminRevealed = true;
+  document.getElementById('adminTabBtn').style.display = '';
+}
+let titleTaps = 0, lastTitleTap = 0;
+document.getElementById('appTitle').addEventListener('click', () => {
+  const now = Date.now();
+  titleTaps = (now - lastTitleTap > 1000) ? 1 : titleTaps + 1;
+  lastTitleTap = now;
+  if (titleTaps >= 5){
+    titleTaps = 0;
+    revealAdmin();
+    showTab('admin');
+    history.replaceState(null, '', '#admin');
+  }
+});
 function showTab(tab){
+  if (tab === 'admin' && !adminRevealed) tab = 'track';
   document.querySelectorAll('nav button').forEach(x =>
     x.classList.toggle('active', x.dataset.tab === tab));
   document.querySelectorAll('section').forEach(x =>
@@ -572,6 +593,7 @@ function tabFromHash(){
   const h = location.hash.replace('#', '');
   const aliases = {paaru:'track', office:'admin', epdi:'how'};
   const tab = aliases[h] || Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h);
+  if (tab === 'admin') revealAdmin();
   if (tab) showTab(tab);
 }
 window.addEventListener('hashchange', tabFromHash);
